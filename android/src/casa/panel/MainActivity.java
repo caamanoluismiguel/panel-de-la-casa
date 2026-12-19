@@ -1,0 +1,405 @@
+package casa.panel;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.security.Provider;
+import java.security.Security;
+import java.util.Iterator;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocketFactory;
+
+/**
+ * Panel a pantalla completa. La pantalla (assets/panel.html) va dentro de la app;
+ * los datos vienen del script de Google. Android 4.0 no habla TLS 1.2, así que se usa
+ * Conscrypt. Si Conscrypt no carga, se pregunta por el Mac de la casa (HTTP local).
+ */
+public class MainActivity extends Activity {
+    private WebView web;
+    private Camara camara;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService hilos = Executors.newFixedThreadPool(2);
+    private SharedPreferences prefs;
+    private SSLSocketFactory tls;      // null si Conscrypt no cargó
+    private String errorTls = "";
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        borrarFotosViejas();
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
+                | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        prefs = getSharedPreferences("panel", MODE_PRIVATE);
+        prepararTls();
+
+        web = new WebView(this);
+        web.setBackgroundColor(0xFFE8EBE4);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return true;  // la pantalla no navega a ningún lado
+            }
+        });
+        // Solo se carga contenido propio (assets), así que el puente no queda expuesto a páginas ajenas.
+        web.addJavascriptInterface(new Puente(), "Panel");
+        setContentView(web);
+        web.loadUrl("file:///android_asset/panel.html");
+    }
+
+    private void prepararTls() {
+        try {
+            Provider p = org.conscrypt.Conscrypt.newProvider();
+            Security.insertProviderAt(p, 1);
+            SSLContext ctx = SSLContext.getInstance("TLS", p);
+            ctx.init(null, null, null);
+            tls = ctx.getSocketFactory();
+        } catch (Throwable t) {
+            tls = null;
+            errorTls = t.getClass().getSimpleName();
+        }
+    }
+
+    /** Lo que la pantalla puede pedir. */
+    public class Puente {
+        @JavascriptInterface
+        public void pedir(final String accion, final String params, final String cb) {
+            hilos.execute(new Runnable() {
+                public void run() {
+                    boolean ok = false;
+                    String txt;
+                    try {
+                        if ("foto".equals(accion)) {
+                            String id = new JSONObject(params).optString("id").replaceAll("[^A-Za-z0-9_-]", "");
+                            File f = new File(new File(getFilesDir(), "fotosc"), id + ".jpg");
+                            if (f.exists()) {
+                                responder(cb, true, new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString());
+                                return;
+                            }
+                        }
+                        // los dispositivos del Wi-Fi solo los sabe el Mac de la casa
+                        txt = "dispositivos".equals(accion) ? get(BuildConfig.URL_MAC + "dispositivos")
+                            : "version".equals(accion) ? get(BuildConfig.URL_MAC + "version.json")
+                                                            : consultar(accion, params);
+                        JSONObject o = new JSONObject(txt);
+                        if (o.has("error")) throw new Exception("servicio: " + o.getString("error"));
+                        if ("foto".equals(accion)) txt = guardarFoto(o, new JSONObject(params).optString("id"));
+                        if ("datos".equals(accion) || o.has("tareas")) prefs.edit().putString("ultimo", txt).commit();
+                        ok = true;
+                    } catch (Throwable t) {
+                        txt = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    }
+                    responder(cb, ok, txt);
+                }
+            });
+        }
+
+        /** Versión instalada: "código|nombre". */
+        @JavascriptInterface
+        public String version() {
+            return BuildConfig.VERSION + "|" + BuildConfig.VERSION_NOMBRE;
+        }
+
+        /** Baja la última versión del Mac y abre el instalador de Android. */
+        @JavascriptInterface
+        public void actualizar() {
+            hilos.execute(new Runnable() {
+                public void run() {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.URL_MAC + "panel.apk").openConnection();
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(60000);
+                        if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+                        InputStream in = c.getInputStream();
+                        @SuppressWarnings("deprecation")
+                        FileOutputStream out = openFileOutput("nueva.apk", MODE_WORLD_READABLE);
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        out.close();
+                        in.close();
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                        i.setDataAndType(android.net.Uri.fromFile(new File(getFilesDir(), "nueva.apk")),
+                                "application/vnd.android.package-archive");
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Throwable t) {
+                        // si algo falla, la página de descarga de siempre
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(BuildConfig.URL_MAC + "instalar"));
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    }
+                }
+            });
+        }
+
+        /** Batería: "nivel,conectada" (por ejemplo "87,1"). */
+        @JavascriptInterface
+        public String bateria() {
+            android.content.Intent i = registerReceiver(null,
+                    new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return "";
+            int nivel = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int escala = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            int enchufe = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
+            return Math.round(nivel * 100f / Math.max(1, escala)) + "," + (enchufe != 0 ? 1 : 0);
+        }
+
+        /** Brillo de la pantalla: 0..1, o -1 para volver al del sistema. */
+        @JavascriptInterface
+        public void brillo(final float v) {
+            ui.post(new Runnable() {
+                public void run() {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.01f, v);
+                    getWindow().setAttributes(lp);
+                }
+            });
+        }
+
+        /** Tono suave del sistema cuando llega un mensaje nuevo. */
+        @JavascriptInterface
+        public void sonar() {
+            try {
+                android.media.Ringtone r = android.media.RingtoneManager.getRingtone(MainActivity.this,
+                        android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION));
+                if (r != null) r.play();
+            } catch (Throwable t) { /* sin sonido no pasa nada */ }
+        }
+
+        @JavascriptInterface
+        public String ultimo() {
+            return prefs.getString("ultimo", "");
+        }
+    }
+
+    private void responder(final String cb, final boolean ok, final String txt) {
+        ui.post(new Runnable() {
+            public void run() {
+                web.loadUrl("javascript:__resp(" + JSONObject.quote(cb) + "," + ok + ","
+                        + JSONObject.quote(txt == null ? "" : txt) + ")");
+            }
+        });
+    }
+
+    /** Primero Google directo; si falla, el Mac de la casa. */
+    private String consultar(String accion, String params) throws Exception {
+        StringBuilder q = new StringBuilder("a=").append(URLEncoder.encode(accion, "UTF-8"))
+                .append("&k=").append(URLEncoder.encode(BuildConfig.CLAVE, "UTF-8"));
+        JSONObject p = new JSONObject(params);
+        Iterator<?> it = p.keys();
+        while (it.hasNext()) {
+            String k = (String) it.next();
+            q.append('&').append(URLEncoder.encode(k, "UTF-8")).append('=')
+             .append(URLEncoder.encode(p.optString(k), "UTF-8"));
+        }
+        String primero = "";
+        if (tls != null) {
+            try {
+                return get(BuildConfig.URL_SCRIPT + "?" + q);
+            } catch (Exception e) {
+                primero = "google: " + e.getMessage();
+            }
+        } else {
+            primero = "tls: " + errorTls;
+        }
+        try {
+            return get(BuildConfig.URL_MAC + "api?" + q);
+        } catch (Exception e) {
+            throw new Exception(primero + " / mac: " + e.getMessage());
+        }
+    }
+
+    private String get(String direccion) throws Exception {
+        for (int saltos = 0; saltos < 5; saltos++) {
+            URL url = new URL(direccion);
+            HttpURLConnection c = (HttpURLConnection) url.openConnection();
+            if (c instanceof HttpsURLConnection) {
+                if (tls == null) throw new Exception("sin TLS moderno");
+                ((HttpsURLConnection) c).setSSLSocketFactory(tls);
+            }
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "PanelCasa/2");
+            int codigo = c.getResponseCode();
+            if (codigo >= 300 && codigo < 400) {
+                direccion = new URL(url, c.getHeaderField("Location")).toString();
+                c.disconnect();
+                continue;
+            }
+            if (codigo != 200) throw new Exception("HTTP " + codigo);
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            c.disconnect();
+            return out.toString("UTF-8");
+        }
+        throw new Exception("demasiadas redirecciones");
+    }
+
+    /** Las fotos se guardan en la tablet: así se siguen viendo sin internet. */
+    private String guardarFoto(JSONObject o, String id) throws Exception {
+        String seguro = id.replaceAll("[^A-Za-z0-9_-]", "");
+        File dir = new File(getFilesDir(), "fotosc");
+        dir.mkdirs();
+        File f = new File(dir, seguro + ".jpg");
+        byte[] datos = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT);
+        FileOutputStream out = new FileOutputStream(f);
+        android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(datos, 0, datos.length);
+        if (bmp != null) {
+            reducir(bmp).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out);
+        } else {
+            out.write(datos);
+        }
+        out.close();
+        limpiarFotos(dir);
+        return new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString();
+    }
+
+    /** Gris en 16 tonos con tramado Floyd–Steinberg, como una pantalla de tinta. */
+    /** Las fotos van a color; solo se reducen para que la tablet vieja no se quede sin memoria. */
+    private static android.graphics.Bitmap reducir(android.graphics.Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight(), m = Math.max(w, h);
+        if (m <= 1024) return src;
+        float k = 1024f / m;
+        return android.graphics.Bitmap.createScaledBitmap(src, Math.round(w * k), Math.round(h * k), true);
+    }
+
+    private static android.graphics.Bitmap aTinta(android.graphics.Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight();
+        if (w > 1024 || h > 1024) {
+            float k = 1024f / Math.max(w, h);
+            src = android.graphics.Bitmap.createScaledBitmap(src, Math.round(w * k), Math.round(h * k), true);
+            w = src.getWidth(); h = src.getHeight();
+        }
+        int[] px = new int[w * h];
+        src.getPixels(px, 0, w, 0, 0, w, h);
+        float[] g = new float[w * h];
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            float y = 0.299f * ((c >> 16) & 255) + 0.587f * ((c >> 8) & 255) + 0.114f * (c & 255);
+            g[i] = Math.min(255f, Math.max(0f, (y - 128f) * 1.12f + 128f));  // un poco más de contraste
+        }
+        final float paso = 255f / 15f;
+        for (int yy = 0; yy < h; yy++) {
+            for (int x = 0; x < w; x++) {
+                int i = yy * w + x;
+                float viejo = g[i];
+                float nuevo = Math.round(viejo / paso) * paso;
+                float err = viejo - nuevo;
+                g[i] = nuevo;
+                if (x + 1 < w) g[i + 1] += err * 7 / 16;
+                if (yy + 1 < h) {
+                    if (x > 0) g[i + w - 1] += err * 3 / 16;
+                    g[i + w] += err * 5 / 16;
+                    if (x + 1 < w) g[i + w + 1] += err * 1 / 16;
+                }
+            }
+        }
+        for (int i = 0; i < px.length; i++) {
+            int v = Math.min(255, Math.max(0, Math.round(g[i])));
+            // la "tinta" no es negro puro ni el papel blanco puro
+            int t = 22 + (v * (236 - 22)) / 255;
+            px[i] = 0xFF000000 | (t << 16) | (t << 8) | t;
+        }
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, w, 0, 0, w, h);
+        return out;
+    }
+
+    private void limpiarFotos(File dir) {
+        File[] fs = dir.listFiles();
+        if (fs == null || fs.length <= 45) return;
+        java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
+            public int compare(File a, File b) { return Long.valueOf(a.lastModified()).compareTo(b.lastModified()); }
+        });
+        for (int i = 0; i < fs.length - 45; i++) fs[i].delete();
+    }
+
+    /** Las fotos en grises de la versión de tinta ya no se usan: se borran una vez. */
+    private void borrarFotosViejas() {
+        File viejas = new File(getFilesDir(), "fotos");
+        File[] fs = viejas.listFiles();
+        if (fs != null) for (File f : fs) f.delete();
+        viejas.delete();
+    }
+
+    private void ocultarBarras() {
+        web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LOW_PROFILE);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ocultarBarras();
+        if (camara == null) camara = new Camara(new Camara.Aviso() {
+            public void camara(final String tipo, final String valor) {
+                ui.post(new Runnable() {
+                    public void run() {
+                        web.loadUrl("javascript:window.camara&&camara(" + JSONObject.quote(tipo) + ","
+                                + JSONObject.quote(valor) + ")");
+                    }
+                });
+            }
+        });
+        camara.abrir();
+    }
+
+    @Override
+    protected void onPause() {
+        if (camara != null) camara.cerrar();   // la cámara se suelta siempre que la app no está al frente
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean foco) {
+        super.onWindowFocusChanged(foco);
+        if (foco) ocultarBarras();
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.loadUrl("javascript:window.atras&&atras()");
+    }
+}

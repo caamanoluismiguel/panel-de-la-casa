@@ -1,0 +1,503 @@
+/**
+ * Panel de la casa: servicio en Google Apps Script.
+ *
+ * Corre en la cuenta de Google del dueño, sin servidor propio:
+ *  - cada 5 minutos lee los correos enviados al alias del panel (mensajes, tareas y fotos)
+ *  - guarda tareas y mensajes en las propiedades del script y las fotos en una carpeta de Drive
+ *  - la app de la tablet lo consulta como aplicación web, con una clave secreta
+ *
+ * Primera vez:
+ *  1. Configuración del proyecto → Propiedades del script → agregar:
+ *       ALIAS       la dirección del panel (tu correo con +panel antes de la @)
+ *       PERMITIDOS  los correos que pueden escribirle, separados por coma
+ *       PERSONAS    quiénes usan el panel, separados por coma (por ejemplo: Ana,Leo)
+ *     Opcionales:
+ *       LAT, LON    coordenadas para el clima (por defecto Bogotá: 4.61, -74.08)
+ *       ACCION      símbolo de una acción para mostrar su precio (por ejemplo AAPL); vacío = no se muestra
+ *       TRM         "no" para ocultar el dólar en pesos colombianos (TRM oficial de Colombia)
+ *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
+ *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
+ *  3. Ejecutar `configurar` desde el editor y autorizar.
+ */
+
+const CARPETA = 'Panel de la casa (fotos)';
+const ZONA = Session.getScriptTimeZone();
+const MAX_FOTOS = 40, MAX_MENSAJES = 8, MAX_TAREAS = 40;
+
+const PROPS = PropertiesService.getScriptProperties();
+const prop_ = (k, def) => { const v = PROPS.getProperty(k); return v === null ? def : String(v).trim(); };
+const LAT = Number(prop_('LAT', '4.61')), LON = Number(prop_('LON', '-74.08'));
+const ACCION = prop_('ACCION', 'NTSK');
+const alias_ = () => String(PROPS.getProperty('ALIAS') || '').trim().toLowerCase();
+const personas_ = () => String(PROPS.getProperty('PERSONAS') || '')
+  .split(',').map(x => x.trim()).filter(Boolean);
+const claveNueva_ = () => Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+const permitidos_ = () => String(PROPS.getProperty('PERMITIDOS') || '')
+  .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+
+// ------------------------------------------------------------------ versículo de la semana
+// "Puestos los ojos en Jesús" (Heb 12:2): una cita por semana del año, de enero a diciembre.
+// Solo citas y temas propios; el texto de la NBLA lo pega la familia en la hoja de Drive.
+const VERSOS_SEMANA = [
+  ['Hebreos 12:1-2', 'Puestos los ojos en Jesús'],
+  ['Colosenses 3:1-2', 'Buscar las cosas de arriba, donde está Cristo'],
+  ['Juan 1:14', 'El Verbo se hizo carne y vimos su gloria'],
+  ['Juan 14:6', 'Cristo es el camino, la verdad y la vida'],
+  ['Filipenses 3:8', 'Nada se compara con conocer a Cristo'],
+  ['2 Corintios 3:18', 'Mirando su gloria somos transformados'],
+  ['Colosenses 1:15-17', 'Todo fue creado por él y para él'],
+  ['Isaías 53:5', 'Herido por nuestras transgresiones'],
+  ['Romanos 5:8', 'Cristo murió por nosotros siendo pecadores'],
+  ['Gálatas 2:20', 'Ya no vivo yo, Cristo vive en mí'],
+  ['Juan 15:5', 'Separados de él nada podemos hacer'],
+  ['Mateo 11:28-29', 'Vengan a mí y hallarán descanso'],
+  ['Juan 11:25-26', 'Él es la resurrección y la vida'],
+  ['1 Corintios 15:3-4', 'Murió, fue sepultado y resucitó'],
+  ['1 Pedro 1:3', 'Una esperanza viva por su resurrección'],
+  ['Romanos 8:1', 'Ninguna condenación para los que están en Cristo'],
+  ['Romanos 8:38-39', 'Nada nos separará del amor de Dios en Cristo'],
+  ['Efesios 2:8-10', 'Salvos por gracia, hechura suya'],
+  ['Juan 10:11', 'El buen pastor da su vida por las ovejas'],
+  ['Salmos 23:1-3', 'El Señor es mi pastor'],
+  ['Hechos 4:12', 'No hay otro nombre en que podamos ser salvos'],
+  ['Hebreos 4:15-16', 'Un sumo sacerdote que se compadece'],
+  ['Hebreos 7:25', 'Vive siempre para interceder por nosotros'],
+  ['Filipenses 2:5-8', 'Se humilló hasta la muerte de cruz'],
+  ['Filipenses 2:9-11', 'Toda rodilla se doblará ante Jesús'],
+  ['Mateo 6:33', 'Busquen primero el reino de Dios'],
+  ['Proverbios 3:5-6', 'Confiar en el Señor con todo el corazón'],
+  ['Juan 6:35', 'Cristo es el pan de vida'],
+  ['Juan 8:12', 'Cristo es la luz del mundo'],
+  ['Mateo 5:14-16', 'Que nuestra luz glorifique al Padre'],
+  ['Colosenses 3:17', 'Todo en el nombre del Señor Jesús'],
+  ['Romanos 12:1-2', 'Una vida entregada como ofrenda'],
+  ['2 Corintios 5:17', 'En Cristo somos nueva creación'],
+  ['2 Corintios 5:21', 'Él llevó nuestro pecado; nosotros, su justicia'],
+  ['1 Juan 1:9', 'Él es fiel para perdonar'],
+  ['Lamentaciones 3:22-23', 'Sus misericordias son nuevas cada mañana'],
+  ['Isaías 26:3', 'Paz para quien persevera en él'],
+  ['Filipenses 4:6-7', 'La paz de Dios guarda el corazón en Cristo'],
+  ['Juan 14:27', 'Su paz no es como la del mundo'],
+  ['Salmos 27:4', 'Contemplar la hermosura del Señor'],
+  ['Salmos 16:11', 'En su presencia hay plenitud de gozo'],
+  ['Juan 16:33', 'Cristo ha vencido al mundo'],
+  ['2 Corintios 4:17-18', 'Mirar lo que no se ve, lo eterno'],
+  ['Romanos 1:16-17', 'El evangelio es poder de Dios'],
+  ['Efesios 1:3', 'Toda bendición espiritual en Cristo'],
+  ['Efesios 3:20-21', 'Poderoso para hacer mucho más'],
+  ['Salmos 100:4-5', 'Entrar a su presencia con gratitud'],
+  ['Colosenses 2:6-7', 'Andar en él, arraigados y agradecidos'],
+  ['Isaías 7:14', 'Emanuel, Dios con nosotros'],
+  ['Isaías 9:6', 'Admirable Consejero, Príncipe de paz'],
+  ['Miqueas 5:2', 'De Belén saldrá el que gobernará'],
+  ['Lucas 2:10-11', 'Les ha nacido un Salvador, que es Cristo'],
+  ['Apocalipsis 22:20', 'Ven, Señor Jesús'],
+];
+
+function semana_() {
+  const dia = Number(Utilities.formatDate(new Date(), ZONA, 'D'));  // día del año
+  return Math.min(53, Math.floor((dia - 1) / 7) + 1);
+}
+
+/** La hoja de versículos se lee como CSV con el permiso de Drive que el script ya tiene. */
+function filasVersos_() {
+  const id = PROPS.getProperty('HOJA_VERSOS');
+  if (!id) return [];
+  const r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/export?format=csv',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('hoja ' + r.getResponseCode());
+  return Utilities.parseCsv(r.getContentText('UTF-8'));
+}
+
+function verso_() {
+  const sem = semana_();
+  const v = VERSOS_SEMANA[sem - 1];
+  let cita = v[0], tema = v[1], texto = '';
+  try {
+    const fila = filasVersos_()[sem] || [];
+    cita = String(fila[2] || cita).trim();
+    tema = String(fila[3] || tema).trim();
+    texto = String(fila[4] || '').trim();
+  } catch (e) { console.warn('hoja de versículos: ' + e); }
+  return { semana: sem, cita: cita, tema: tema, texto: texto.slice(0, 600) };
+}
+
+// ------------------------------------------------------------------ cuenta regresiva
+// Fechas anuales ('MM-DD') o únicas ('YYYY-MM-DD'); se agregan por correo con "cuenta: 24/12 Nochebuena".
+const FECHAS_INICIALES = [{ fecha: '12-24', nombre: 'Nochebuena' }, { fecha: '12-31', nombre: 'Fin de año' }];
+
+function hoyCero_() { return new Date(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd') + 'T00:00:00'); }
+
+function cuentas_() {
+  const hoy = hoyCero_();
+  return leer_('FECHAS', FECHAS_INICIALES).map(f => {
+    let d;
+    if (/^\d{2}-\d{2}$/.test(f.fecha)) {
+      d = new Date(hoy.getFullYear() + '-' + f.fecha + 'T00:00:00');
+      if (d < hoy) d.setFullYear(d.getFullYear() + 1);
+    } else {
+      d = new Date(f.fecha + 'T00:00:00');
+    }
+    return { nombre: f.nombre, dias: Math.round((d - hoy) / 86400000) };
+  }).filter(x => x.dias >= 0 && x.dias <= 60).sort((a, b) => a.dias - b.dias).slice(0, 2);
+}
+
+/** "24/12 Nochebuena", "20/06/2027 Viaje", "2027-06-20 Viaje" → {fecha, nombre} o null. */
+function leerFecha_(txt) {
+  txt = String(txt || '').trim();
+  let m = txt.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(.+)$/);
+  if (m) return { fecha: m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2), nombre: m[4].trim().slice(0, 60) };
+  m = txt.match(/^(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?\s+(.+)$/);
+  if (!m) return null;
+  const mmdd = ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return { fecha: m[3] ? m[3] + '-' + mmdd : mmdd, nombre: m[4].trim().slice(0, 60) };
+}
+
+// ------------------------------------------------------------------ configuración
+function configurar() {
+  if (!alias_() || !permitidos_().length) {
+    throw new Error('Faltan las propiedades ALIAS y PERMITIDOS (Configuración del proyecto → Propiedades del script).');
+  }
+  if (!PROPS.getProperty('CLAVE')) PROPS.setProperty('CLAVE', claveNueva_());
+  // una clave por persona, para su reloj: se puede quitar una sin tocar las demás
+  const claves = leer_('CLAVES', {});
+  personas_().forEach(n => { if (!Object.values(claves).includes(n)) claves[claveNueva_()] = n; });
+  escribir_('CLAVES', claves);
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('revisarCorreo').timeBased().everyMinutes(5).create();
+  carpeta_();
+  revisarCorreo();
+  console.log('Versículo: ' + JSON.stringify(verso_()));
+  console.log('Listo. Clave de la tablet: ' + PROPS.getProperty('CLAVE'));
+  Object.keys(claves).forEach(k => console.log('Clave del reloj de ' + claves[k] + ': ' + k));
+}
+
+// ------------------------------------------------------------------ guardado
+function leer_(k, def) {
+  const v = PROPS.getProperty(k);
+  return v ? JSON.parse(v) : def;
+}
+function escribir_(k, v) { PROPS.setProperty(k, JSON.stringify(v)); }
+function conCandado_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function nuevoId_() { return Utilities.getUuid().slice(0, 8); }
+function hoy_() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'); }
+
+function carpeta_() {
+  const id = PROPS.getProperty('CARPETA_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* la borraron: se crea otra */ } }
+  const c = DriveApp.createFolder(CARPETA);
+  PROPS.setProperty('CARPETA_ID', c.getId());
+  return c;
+}
+
+// ------------------------------------------------------------------ web: la tablet pregunta aquí
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const quien = quienEs_(p.k);
+  if (!quien) return json_({ error: 'clave' });
+  try {
+    switch (p.a) {
+      case 'datos': return json_(datos_());
+      case 'foto': return json_(foto_(p.id));
+      case 'tarea_nueva': return json_(cambiarTareas_(ts => {
+        const t = String(p.texto || '').trim().slice(0, 120);
+        if (t && ts.length < MAX_TAREAS) ts.push({ id: nuevoId_(), texto: t, hecha: false,
+          para: paraQuien_(p.para), de: quien });
+      }));
+      case 'tarea_marcar': return json_(cambiarTareas_(ts => ts.forEach(t => {
+        if (t.id === p.id) { t.hecha = !t.hecha; t.dia = hoy_(); t.por = quien; }
+      })));
+      case 'tarea_borrar': return json_(cambiarTareas_(ts => {
+        const i = ts.findIndex(t => t.id === p.id); if (i >= 0) ts.splice(i, 1);
+      }));
+      case 'mensaje_nuevo': conCandado_(() => {
+        const texto = String(p.texto || '').trim().slice(0, 600);
+        if (!texto) return;
+        const ms = leer_('MENSAJES', []);
+        ms.unshift({ id: nuevoId_(), de: quien === 'Panel' ? 'Panel' : quien,
+                     asunto: String(p.asunto || '').slice(0, 120), texto: texto,
+                     fecha: Utilities.formatDate(new Date(), ZONA, 'HH:mm') });
+        escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
+      }); return json_(datos_());
+      case 'mensaje_borrar': conCandado_(() => {
+        escribir_('MENSAJES', leer_('MENSAJES', []).filter(m => m.id !== p.id));
+      }); return json_(datos_());
+      default: return json_({ error: 'accion' });
+    }
+  } catch (err) {
+    console.error(err);
+    return json_({ error: 'interno' });
+  }
+}
+
+function iguales_(a, b) {  // comparación de tiempo constante
+  if (!a || a.length !== b.length) return false;
+  let dif = 0;
+  for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return dif === 0;
+}
+
+/** 'Panel' para la tablet, el nombre de la persona para su reloj, o null. */
+function quienEs_(k) {
+  k = String(k || '');
+  let quien = null;
+  if (iguales_(PROPS.getProperty('CLAVE') || '', k)) quien = 'Panel';
+  const claves = leer_('CLAVES', {});
+  Object.keys(claves).forEach(c => { if (iguales_(c, k)) quien = claves[c]; });
+  return quien;
+}
+
+/** La primera persona de PERSONAS que aparezca como palabra en el texto, o 'Ambos'. */
+function personaEn_(txt) {
+  const n = personas_().find(p => new RegExp('(^|[^\\wáéíóúñ])' + p + '($|[^\\wáéíóúñ])', 'i').test(txt || ''));
+  return n || 'Ambos';
+}
+
+function paraQuien_(x) {
+  x = String(x || '').trim();
+  const n = personas_().find(p => p.toLowerCase() === x.toLowerCase());
+  return n || 'Ambos';
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function cambiarTareas_(fn) {
+  const dia = hoy_();
+  conCandado_(() => {
+    const ts = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
+    fn(ts);
+    escribir_('TAREAS', ts);
+  });
+  return datos_();
+}
+
+function datos_() {
+  const dia = hoy_();
+  // las tareas tachadas se van al día siguiente
+  const tareas = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
+  return {
+    actualizado: new Date().toISOString(),
+    alias: alias_(),
+    personas: personas_(),
+    clima: conCache_('clima', 15 * 60, clima_),
+    trm: prop_('TRM', 'si').toLowerCase() === 'no' ? null : conCache_('trm', 60 * 60, trm_),
+    accion: ACCION ? conCache_('accion', 5 * 60, accionBolsa_) : null,
+    verso: conCache_('verso', 30 * 60, verso_),
+    cuentas: cuentas_(),
+    tareas: tareas,
+    mensajes: leer_('MENSAJES', []),
+    fotos: leer_('FOTOS', []),
+  };
+}
+
+function conCache_(k, seg, fn) {
+  const c = CacheService.getScriptCache();
+  const v = c.get(k);
+  if (v) return JSON.parse(v);
+  try {
+    const r = fn();
+    c.put(k, JSON.stringify(r), seg);
+    PROPS.setProperty('ULTIMO_' + k, JSON.stringify(r));
+    return r;
+  } catch (e) {
+    console.warn(k + ': ' + e);
+    return leer_('ULTIMO_' + k, null);  // el último dato bueno
+  }
+}
+
+// ------------------------------------------------------------------ datos de afuera
+const CLIMA = {
+  0: 'Despejado', 1: 'Casi despejado', 2: 'Parcialmente nublado', 3: 'Nublado', 45: 'Niebla', 48: 'Niebla',
+  51: 'Llovizna débil', 53: 'Llovizna', 55: 'Llovizna fuerte', 61: 'Lluvia débil', 63: 'Lluvia',
+  65: 'Lluvia fuerte', 80: 'Chubascos', 81: 'Chubascos fuertes', 82: 'Aguacero', 95: 'Tormenta',
+  96: 'Tormenta con granizo', 99: 'Tormenta fuerte',
+};
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+function getJson_(url) {
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (r.getResponseCode() !== 200) throw new Error(url.split('?')[0] + ' respondió ' + r.getResponseCode());
+  return JSON.parse(r.getContentText());
+}
+
+function clima_() {
+  const d = getJson_('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+    '&timezone=America%2FBogota&forecast_days=3' +
+    '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max');
+  const dd = d.daily;
+  return {
+    temp: Math.round(d.current.temperature_2m),
+    desc: CLIMA[d.current.weather_code] || '',
+    dias: dd.time.map((t, i) => ({
+      nombre: i === 0 ? 'Hoy' : DIAS[new Date(t + 'T12:00:00').getDay()],
+      desc: CLIMA[dd.weather_code[i]] || '',
+      max: Math.round(dd.temperature_2m_max[i]), min: Math.round(dd.temperature_2m_min[i]),
+      lluvia: dd.precipitation_probability_max[i],
+    })),
+  };
+}
+
+function trm_() {
+  const d = getJson_('https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=2');
+  const v = parseFloat(d[0].valor), antes = parseFloat(d[1].valor);
+  return { valor: v, cambio: Math.round((v - antes) * 100) / 100, fecha: d[0].vigenciadesde.slice(0, 10) };
+}
+
+function accionBolsa_() {
+  const d = getJson_('https://query1.finance.yahoo.com/v8/finance/chart/' + ACCION + '?range=1d&interval=1d');
+  const m = d.chart.result[0].meta;
+  const antes = m.chartPreviousClose || m.previousClose;
+  const nombre = (m.longName || ACCION).replace(/,?\s*Inc\.?$/, '');
+  return { simbolo: ACCION, nombre: nombre, precio: m.regularMarketPrice,
+           pct: antes ? (m.regularMarketPrice - antes) / antes * 100 : 0 };
+}
+
+// ------------------------------------------------------------------ fotos
+function foto_(id) {
+  if (!leer_('FOTOS', []).some(f => f.id === id)) return { error: 'foto' };
+  const token = ScriptApp.getOAuthToken();
+  // Drive genera una versión reducida; la tablet es vieja y no necesita el original
+  try {
+    const meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id +
+      '?fields=thumbnailLink', { headers: { Authorization: 'Bearer ' + token } }).getContentText());
+    if (meta.thumbnailLink) {
+      const r = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s1024'),
+        { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) {
+        const b = r.getBlob();
+        return { tipo: b.getContentType() || 'image/jpeg', data: Utilities.base64Encode(b.getBytes()) };
+      }
+    }
+  } catch (e) { console.warn('miniatura ' + id + ': ' + e); }
+  const b = DriveApp.getFileById(id).getBlob();
+  if (b.getBytes().length > 1500000) return { error: 'grande' };  // aún sin miniatura: la próxima vuelta
+  return { tipo: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+}
+
+// ------------------------------------------------------------------ correo
+/** Borra de verdad las tareas tachadas en días anteriores (si no, se acumularían hasta el límite). */
+function limpiarTareas_() {
+  const dia = hoy_();
+  conCandado_(() => {
+    const ts = leer_('TAREAS', []);
+    const quedan = ts.filter(t => !t.hecha || t.dia === dia);
+    if (quedan.length !== ts.length) escribir_('TAREAS', quedan);
+    const hoy = Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd');
+    const fs = leer_('FECHAS', FECHAS_INICIALES);
+    const vigentes = fs.filter(f => f.fecha.length === 5 || f.fecha >= hoy);
+    if (vigentes.length !== fs.length) escribir_('FECHAS', vigentes);
+  });
+}
+
+function revisarCorreo() {
+  try { limpiarTareas_(); } catch (e) { console.warn('limpiar: ' + e); }
+  const alias = alias_();
+  if (!alias) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    const vistos = leer_('VISTOS', []);
+    const yo = Session.getEffectiveUser().getEmail().toLowerCase();
+    const hilos = GmailApp.search('to:' + alias + ' newer_than:7d', 0, 25);
+    hilos.reverse().forEach(h => h.getMessages().forEach(m => {
+      const id = m.getId();
+      if (vistos.indexOf(id) >= 0) return;
+      vistos.push(id);
+      if ((m.getTo() + ',' + m.getCc()).toLowerCase().indexOf(alias) < 0) return;
+      try { procesar_(m, yo); } catch (e) { console.error('correo ' + id + ': ' + e); }
+    }));
+    escribir_('VISTOS', vistos.slice(-300));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function remitente_(m) {
+  const de = m.getFrom();
+  const correo = ((de.match(/<([^>]+)>/) || [])[1] || de).trim().toLowerCase();
+  const nombre = (de.replace(/<[^>]+>/, '').replace(/"/g, '').trim() || correo.split('@')[0]);
+  return { correo: correo, nombre: nombre };
+}
+
+function confiable_(m, r, yo) {
+  if (permitidos_().indexOf(r.correo) < 0) return false;
+  const auth = String(m.getHeader('Authentication-Results') || '').toLowerCase();
+  if (/(dmarc|spf|dkim)=fail/.test(auth)) return false;
+  if (auth) return /dmarc=pass|dkim=pass/.test(auth);
+  return r.correo === yo;  // sin cabecera: solo si lo mandó la propia cuenta
+}
+
+function textoLimpio_(m) {
+  const lineas = [];
+  for (const ln of m.getPlainBody().split(/\r?\n/)) {
+    if (/^>/.test(ln) || /^(El|On) .+(escribió|wrote):/.test(ln) || ln.trim() === '--') break;
+    lineas.push(ln.trimEnd());
+  }
+  return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
+}
+
+function procesar_(m, yo) {
+  const r = remitente_(m);
+  if (!confiable_(m, r, yo)) { console.log('ignorado: ' + r.correo); return; }
+  const asunto = m.getSubject().replace(/^(re|rv|fw|fwd):\s*/i, '').trim();
+  const texto = textoLimpio_(m);
+  const imagenes = m.getAttachments({ includeInlineImages: true })
+    .filter(a => /^image\/(jpeg|png|gif|heic|heif|webp)$/i.test(a.getContentType()));
+
+  // "Tarea Ana", "tarea: leche", "Pendiente Leo: llamar"... con o sin dos puntos
+  const mt = asunto.match(/^\s*(?:tareas?|pendientes?|to-?do)\b(.*)$/i);
+
+  const mc = asunto.match(/^\s*cuenta(?:\s+regresiva)?\s*:?\s*(.+)$/i);
+  if (mc) {
+    const f = leerFecha_(mc[1]);
+    if (f) {
+      conCandado_(() => {
+        const fs = leer_('FECHAS', FECHAS_INICIALES).filter(x => x.nombre.toLowerCase() !== f.nombre.toLowerCase());
+        fs.push(f);
+        escribir_('FECHAS', fs.slice(-20));
+      });
+      return;
+    }
+  }
+
+  conCandado_(() => {
+    if (imagenes.length) {
+      const c = carpeta_(), fotos = leer_('FOTOS', []);
+      imagenes.forEach(a => {
+        const f = c.createFile(a.copyBlob().setName((asunto || 'foto') + ' ' + a.getName()));
+        fotos.unshift({ id: f.getId(), titulo: mt ? '' : asunto });
+      });
+      fotos.slice(MAX_FOTOS).forEach(f => { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {} });
+      escribir_('FOTOS', fotos.slice(0, MAX_FOTOS));
+    }
+    if (mt) {
+      const resto = mt[1], dp = resto.indexOf(':');
+      const cabeza = dp >= 0 ? resto.slice(0, dp) : resto;
+      // sin dos puntos: si hay texto, las tareas son las líneas del texto; si no, el resto del asunto
+      const enAsunto = dp >= 0 ? resto.slice(dp + 1) : (texto ? '' : resto);
+      const para = personaEn_(cabeza);
+      const ts = leer_('TAREAS', []);
+      [enAsunto].concat(texto.split('\n')).forEach(x => {
+        x = x.replace(/^[\s\-*•]+/, '').trim();
+        if (x && ts.length < MAX_TAREAS) ts.push({ id: nuevoId_(), texto: x.slice(0, 120), hecha: false,
+          para: para, de: r.nombre });
+      });
+      escribir_('TAREAS', ts);
+      return;
+    }
+    // un correo con fotos y sin texto solo agrega fotos; el asunto queda como pie de foto
+    if (texto || (!imagenes.length && asunto)) {
+      const ms = leer_('MENSAJES', []);
+      ms.unshift({ id: nuevoId_(), de: r.nombre, asunto: asunto, texto: texto,
+                   fecha: Utilities.formatDate(m.getDate(), ZONA, 'HH:mm') });
+      escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
+    }
+  });
+}

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Panel</title>
+<style>
+/* Panel de la casa, estilo widgets: fondo claro, tarjetas redondeadas sin sombra,
+   la hora grande en el color del momento del día. De noche, negro con la hora en rojo suave. */
+@font-face{font-family:"Sans";src:url(fuentes/InstrumentSans-400.ttf);font-weight:400}
+@font-face{font-family:"Sans";src:url(fuentes/InstrumentSans-500.ttf);font-weight:500}
+@font-face{font-family:"Sans";src:url(fuentes/InstrumentSans-600.ttf);font-weight:600}
+@font-face{font-family:"Sans";src:url(fuentes/InstrumentSans-700.ttf);font-weight:700}
+@font-face{font-family:"Serif";src:url(fuentes/InstrumentSerif-Regular.ttf);font-style:normal}
+@font-face{font-family:"Serif";src:url(fuentes/InstrumentSerif-Italic.ttf);font-style:italic}
+
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{background:#F2F2F5;color:#16161A;font-family:"Sans",sans-serif;font-size:16px;
+  -webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-user-select:none;-webkit-font-smoothing:antialiased}
+button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padding:0;cursor:pointer}
+.card{position:absolute;background:#FFFFFF;border-radius:22px}
+.mut{color:#8A8A93}
+
+/* color del momento: mañana azul, tarde naranja, atardecer violeta */
+.ac{color:#0A6CFF} body.tarde .ac{color:#F07B00} body.atardecer .ac{color:#8E44D9}
+.acb{background:#0A6CFF} body.tarde .acb{background:#F07B00} body.atardecer .acb{background:#8E44D9}
+
+/* ---------- izquierda: foto, hora, cuenta regresiva */
+#izq{position:absolute;left:0;top:0;bottom:0;width:41%}
+#lamina{left:14px;right:7px;top:14px;height:45%;background:#E4E4EA;overflow:hidden}
+#lamina .img{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:22px;background-position:center;
+  -webkit-background-size:cover;background-size:cover;-webkit-transition:opacity .5s;transition:opacity .5s}
+#sombra{position:absolute;left:0;right:0;bottom:0;height:70px;border-radius:0 0 22px 22px;
+  background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.45));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.45))}
+#pie{position:absolute;left:16px;right:16px;bottom:12px;font-size:14px;font-weight:600;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pie .n{font-weight:400;opacity:.8;margin-left:8px}
+#sinfotos{position:absolute;left:18px;right:18px;top:18px;font-size:16px;line-height:1.35;color:#5E5E66}
+#sinfotos b{color:#16161A;font-weight:600;word-break:break-all}
+#refresco{display:none}
+#hora{position:absolute;left:12px;top:50.5%;font-weight:600;font-size:104px;line-height:1;letter-spacing:-5px}
+#fecha{position:absolute;left:17px;top:71.5%;font-size:19px;font-weight:500;color:#5E5E66}
+#cuenta{position:absolute;left:14px;right:7px;bottom:44px;height:68px}
+.cc{float:left;width:48.5%;height:68px;margin-right:3%;background:#fff;border-radius:18px;padding:9px 13px;
+  box-sizing:border-box;-webkit-box-sizing:border-box;overflow:hidden}
+.cc+.cc{margin-right:0}
+.cc .num{font-family:"Serif",serif;font-size:32px;line-height:1}
+.cc .num small{font-family:"Sans",sans-serif;font-size:13px;font-weight:600;margin-left:3px}
+.cc .lbl{font-size:13px;color:#5E5E66;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#disp{position:absolute;left:17px;right:7px;bottom:14px;font-size:14px;color:#5E5E66;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#disp u{text-decoration:none;font-weight:600;margin-left:6px}
+
+/* nota de correo: tarjeta blanca sobre la foto */
+#nota{display:none;position:absolute;left:28px;right:21px;top:28px;background:#fff;border-radius:18px;padding:14px 16px}
+#nota .de{font-size:13px;font-weight:600}
+#nota .asunto{font-weight:700;font-size:19px;margin-top:3px;letter-spacing:-.2px}
+#nota .texto{font-size:16px;line-height:1.32;margin-top:3px;max-height:84px;overflow:hidden;color:#3A3A40}
+#nota .acciones{margin-top:10px;overflow:hidden}
+#nota .mas{float:left;color:#8A8A93;font-size:14px;padding-top:7px}
+#notalisto{float:right;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px}
+
+/* ---------- derecha: versículo, tareas, números */
+#dia{position:absolute;left:41%;right:0;top:0;bottom:0}
+#cverso{left:7px;right:14px;top:14px;height:136px;padding:16px 20px;box-sizing:border-box;-webkit-box-sizing:border-box}
+#verso{font-family:"Serif",serif;font-style:italic;font-size:23px;line-height:1.22;max-height:84px;overflow:hidden;letter-spacing:-.1px}
+#cita{position:absolute;left:20px;right:20px;bottom:13px;font-size:13px;font-weight:600}
+#tareas{left:7px;right:14px;top:162px;bottom:110px;padding:13px 18px 0;box-sizing:border-box;-webkit-box-sizing:border-box;overflow:hidden}
+#tareas h2{font-size:22px;font-weight:700;margin:0 0 4px;letter-spacing:-.4px}
+.lista{max-height:178px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#tareas h2 span{font-size:14px;font-weight:600;color:#8A8A93;margin-left:8px;letter-spacing:0}
+.t{position:relative;padding:8px 34px 8px 36px;font-size:18px;line-height:1.22;max-height:46px;overflow:hidden;
+  border-bottom:1px solid #EDEDF1}
+.t .c{position:absolute;left:0;top:7px;width:20px;height:20px;border-radius:50%;border:2px solid #C7C7CE}
+.t.hecha .c{border-color:transparent}
+.t.hecha .c:after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;
+  border:solid #fff;border-width:0 2px 2px 0;-webkit-transform:rotate(45deg);transform:rotate(45deg)}
+.t.hecha .txt{color:#A6A6AE}
+.t .quien{font-size:13px;font-weight:600;white-space:nowrap;margin-left:4px}
+.quien.p0{color:#0A6CFF}.quien.p1{color:#E5336D}.quien.p2{color:#AF52DE}.quien.p3{color:#F07B00}.quien.dos{color:#10A37F}
+.t .x{position:absolute;right:0;top:0;bottom:0;width:34px;font-size:22px;color:#C7C7CE;text-align:right}
+.vacia{color:#8A8A93;padding:8px 0}
+#agregar{font-size:16px;font-weight:600;padding:10px 0}
+#nueva{display:none;padding-top:8px}
+#nueva input{width:48%;font-family:"Sans",sans-serif;font-size:17px;padding:7px 12px;border:0;
+  background:#F2F2F5;color:#16161A;border-radius:12px}
+#guardar{font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px;margin-left:10px}
+
+#pieDia{position:absolute;left:7px;right:14px;bottom:14px;height:84px}
+.col{float:left;width:32%;height:84px;margin-left:2%;background:#fff;border-radius:18px;padding:11px 14px;
+  box-sizing:border-box;-webkit-box-sizing:border-box;overflow:hidden}
+.col.uno{margin-left:0}
+.col .v{font-family:"Serif",serif;font-size:34px;line-height:1;letter-spacing:-.5px}
+.col .e{font-size:13px;color:#5E5E66;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#estado{position:absolute;right:30px;top:20px;font-size:12px;color:#8A8A93}
+
+/* lista del wifi */
+#capaDisp{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#F2F2F5;z-index:20;padding:24px 28px}
+#capaDisp h2{font-size:28px;font-weight:700;margin:0 0 2px;letter-spacing:-.6px}
+#capaDisp .sub{font-size:14px;color:#8A8A93;margin-bottom:14px}
+#displista{background:#fff;border-radius:18px;padding:4px 18px;overflow:hidden}
+#capaDisp .d{float:left;width:50%;padding:10px 0;font-size:17px;border-bottom:1px solid #EDEDF1;box-sizing:border-box;-webkit-box-sizing:border-box}
+#capaDisp .d span{font-size:13px;color:#8A8A93;margin-left:6px}
+#capaDisp .cerrar{position:absolute;right:28px;top:28px;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px}
+
+/* ---------- la foto en grande */
+#marco{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#000;color:#fff;z-index:10}
+#marco .img{position:absolute;left:0;top:0;right:0;bottom:0;background:center no-repeat;
+  -webkit-background-size:contain;background-size:contain}
+#marcotit{position:absolute;left:24px;bottom:18px;font-size:16px;font-weight:600;max-width:70%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#marcotit .n{font-weight:400;opacity:.75;margin-left:8px}
+#marcohora{position:absolute;right:24px;bottom:12px;font-size:34px;font-weight:600;letter-spacing:-1px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#marco .flecha{position:absolute;top:44%;font-size:54px;color:rgba(255,255,255,.7);padding:0 18px}
+#marco .izq{left:0}#marco .der{right:0}
+#cerrarMarco{position:absolute;right:18px;top:16px;font-size:16px;font-weight:600;color:#fff;
+  background:rgba(60,60,67,.75);border-radius:18px;padding:9px 18px;z-index:2}
+#marco.reloj #cerrarMarco{display:none}
+#marcofecha{display:none;position:absolute;left:0;right:0;top:63%;text-align:center;font-size:22px;font-weight:500;color:#7A1F1A}
+/* protector de noche: solo la hora, en rojo suave sobre negro */
+#marco.reloj .img,#marco.reloj #marcotit,#marco.reloj .flecha{display:none}
+#marco.reloj #marcohora{left:0;right:0;bottom:auto;top:28%;text-align:center;font-size:150px;letter-spacing:-7px;color:#B3261E;text-shadow:none}
+#marco.reloj #marcofecha{display:block}
+
+
+/* ---------- botón de vista */
+#vista{position:absolute;right:12px;top:12px;font-size:13px;font-weight:600;color:#fff;
+  background:rgba(30,30,34,.55);border-radius:14px;padding:6px 12px;z-index:2}
+
+/* ---------- foto grande (horizontal): la hora sobre la foto, como una pantalla de bloqueo */
+body.grande #izq{width:62%}
+body.grande #lamina{height:auto;bottom:14px}
+body.grande #sombra{height:220px;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.5));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.5))}
+body.grande #pie,body.grande #cuenta,body.grande #disp{display:none}
+body.grande #hora{top:auto;bottom:30px;left:30px;font-size:110px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.3)}
+body.grande #fecha{top:auto;bottom:146px;left:36px;color:#fff;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+body.grande #dia{left:62%}
+body.grande #verso{font-size:19px;max-height:70px}
+body.grande .t{font-size:16px;padding-left:32px}
+body.grande .col{padding:10px 9px}
+body.grande .col .v{font-size:23px;letter-spacing:-.3px}
+body.grande .col .e{font-size:11px}
+
+/* ---------- vertical */
+@media (orientation:portrait){
+  #izq{width:auto;right:0;height:52%;bottom:auto}
+  #lamina{right:14px;height:230px}
+  #hora{top:254px;font-size:88px;letter-spacing:-4px}
+  #fecha{top:350px}
+  #disp{left:auto;right:14px;bottom:auto;top:354px;max-width:48%;text-align:right}
+  #cuenta{right:14px;bottom:auto;top:388px;height:56px}
+  .cc{height:56px;padding:7px 13px}
+  .cc .num{font-size:26px}
+  #nota{right:28px}
+  #dia{left:0;top:52%}
+  #cverso{left:14px;top:12px;height:88px;padding:12px 18px}
+  #verso{font-size:20px;max-height:50px}
+  #cita{bottom:10px;left:18px}
+  #tareas{left:14px;top:112px;bottom:104px}
+  .lista{max-height:118px}
+  body.grande .lista{max-height:124px}
+  #pieDia{left:14px;height:78px}
+  .col{height:78px}
+
+  body.grande #izq{width:auto;height:62%}
+  body.grande #lamina{height:auto;bottom:0;right:14px}
+  body.grande #hora{font-size:104px;bottom:22px}
+  body.grande #fecha{bottom:132px}
+  body.grande #dia{left:0;top:62%}
+  body.grande #cverso{display:none}
+  body.grande #tareas{top:12px}
+  body.grande .t{font-size:18px;padding-left:36px}
+  body.grande .col{padding:11px 14px}
+  body.grande .col .v{font-size:32px}
+  body.grande .col .e{font-size:13px}
+}
+
+/* ---------- avisos y salidas */
+#cancelar{font-size:15px;font-weight:600;color:#8A8A93;padding:7px 4px 7px 14px}
+#aviso{display:none;position:absolute;left:50%;bottom:22px;width:300px;margin-left:-150px;z-index:30;
+  background:rgba(30,30,34,.94);color:#fff;border-radius:16px;padding:12px 16px;box-sizing:border-box;-webkit-box-sizing:border-box;font-size:15px}
+#deshacer{float:right;font-size:15px;font-weight:700;color:#5AC8FA}
+#volver{display:none;position:absolute;left:0;right:0;bottom:26px;text-align:center;font-size:15px;color:#5A1410}
+#marco.reloj #volver{display:block}
+@media (orientation:portrait){#nueva input{width:40%}}
+
+#nuevaver{display:none;position:absolute;left:50%;top:14px;width:440px;margin-left:-220px;z-index:30;
+  background:rgba(30,30,34,.94);color:#fff;border-radius:16px;padding:12px 16px;box-sizing:border-box;-webkit-box-sizing:border-box;font-size:15px;line-height:30px}
+#actualizar{float:right;font-size:15px;font-weight:700;color:#fff;background:#0A84FF;border-radius:15px;padding:0 14px;line-height:30px;margin-left:8px}
+#luego{float:right;font-size:15px;font-weight:600;color:#AEAEB2;line-height:30px}
+@media (orientation:portrait){#nuevaver{width:360px;margin-left:-180px}}
+
+/* ---------- noche */
+body.noche{background:#000;color:#F2F2F5}
+body.noche .card,body.noche .cc,body.noche .col,body.noche #nota,body.noche #displista{background:#1C1C1E}
+body.noche #hora{color:#FF453A}
+body.noche.grande #hora{color:#fff}
+body.noche .acb{background:#FF453A} body.noche .ac{color:#FF6961}
+body.noche #fecha,body.noche .cc .lbl,body.noche .col .e,body.noche #disp,body.noche #nota .texto{color:#9C9CA4}
+body.noche .t{border-color:#2C2C2E} body.noche .t .c{border-color:#48484A}
+body.noche .t.hecha .txt{color:#636366}
+body.noche #lamina{background:#1C1C1E}
+body.noche #lamina .img{opacity:.75}
+body.noche #nueva input{background:#2C2C2E;color:#F2F2F5}
+body.noche #capaDisp{background:#000;color:#F2F2F5}
+body.noche #capaDisp .d{border-color:#2C2C2E}
+</style></head>
+<body>
+
+<div id="izq">
+  <div id="lamina" class="card">
+    <div class="img" id="img"></div>
+    <div id="sombra"></div>
+    <button id="vista"></button>
+    <div id="sinfotos">Las fotos que mandes a <b id="correo1"></b> aparecen aquí.</div>
+    <div id="pie"></div>
+    <div id="refresco"></div>
+  </div>
+  <div id="cuenta"></div>
+  <div id="disp"></div>
+  <div id="hora" class="ac">--:--</div>
+  <div id="fecha"></div>
+  <div id="nota">
+    <div class="de ac" id="notade"></div>
+    <div class="asunto" id="notaasunto"></div>
+    <div class="texto" id="notatexto"></div>
+    <div class="acciones"><span class="mas" id="notamas"></span><button id="notalisto" class="acb">Listo</button></div>
+  </div>
+</div>
+
+<div id="dia">
+  <div id="estado"></div>
+  <div id="cverso" class="card"><div id="verso"></div><div id="cita" class="ac"></div></div>
+  <div id="tareas" class="card">
+    <h2>Hoy<span id="faltan"></span></h2>
+    <div class="lista" id="lista"></div>
+    <button id="agregar" class="ac">+ Agregar tarea</button>
+    <div id="nueva"><input id="nuevatxt" type="text" maxlength="120" placeholder="¿Qué hay que hacer?"><button id="guardar" class="acb">Guardar</button><button id="cancelar">Cancelar</button></div>
+  </div>
+  <div id="pieDia">
+    <div class="col uno"><div class="v" id="temp">--°</div><div class="e" id="tdesc"></div></div>
+    <div class="col"><div class="v" id="dolar">—</div><div class="e" id="dolare">Dólar</div></div>
+    <div class="col"><div class="v" id="bolsa">—</div><div class="e" id="bolsae"></div></div>
+  </div>
+</div>
+
+<div id="nuevaver">Hay una versión nueva del panel<button id="actualizar">Actualizar</button><button id="luego">Más tarde</button></div>
+<div id="aviso"><span id="avisotxt"></span><button id="deshacer">Deshacer</button></div>
+
+<div id="capaDisp"><button class="cerrar acb" id="cerrarDisp">Cerrar</button><h2>En el Wi-Fi de la casa</h2><div class="sub" id="dispsub"></div><div id="displista"></div></div>
+
+<div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
+
+<script>
+/* Panel de la casa. ES5 a propósito: corre en el WebView de Android 4.0. */
+var MIN_MARCO = 10, SEG_FOTO = 60, SEG_MARCO = 30;
+var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+/* el versículo viene del servicio (hoja de la familia); sin conexión se muestra el último recibido */
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function dos(n){return n<10?"0"+n:""+n;}
+function miles(v,dec){var p=Math.abs(v).toFixed(dec).split(".");return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+(dec?","+p[1]:"");}
+function tocar(el,fn){el.onclick=function(ev){ultimoToque=+new Date();fn(ev||window.event);return false;};}
+
+/* ---------- puente con la app (Android) o datos de ejemplo (en el Mac) */
+var cbs={}, cbN=0;
+window.__resp=function(id,ok,txt){var f=cbs[id];delete cbs[id];var d=txt;if(ok&&txt){try{d=JSON.parse(txt);}catch(e){ok=false;}}if(f)f(ok,d);};
+function pedir(accion,params,fn){
+  if(window.Panel){var id="c"+(++cbN);cbs[id]=fn||function(){};Panel.pedir(accion,JSON.stringify(params||{}),id);}
+  else ejemplo(accion,params||{},fn||function(){});
+}
+
+/* ---------- estado */
+var GRANDE=false;try{GRANDE=localStorage.getItem("vista")=="grande";}catch(e){}
+var seg=0, ultimoMsg=null, D=null, ultimoToque=+new Date(), enMarco=false, iFoto=-1, cacheFoto={}, fotoActual="";
+
+function render(){
+  if(!D)return;
+  /* tareas */
+  if(borrada)for(var k=0;k<(D.tareas||[]).length;k++)if(D.tareas[k].id==borrada.t.id)D.tareas.splice(k,1);
+  var h="", ts=D.tareas||[], varios=(D.personas||[]).length>1;
+  for(var i=0;i<ts.length;i++){var t=ts[i];
+    var quien=varios&&t.para?(t.para=="Ambos"?"los dos":t.para):"",cq=t.para=="Ambos"?"dos":"p"+Math.max(0,(D.personas||[]).indexOf(t.para))%4;
+    h+='<div class="t'+(t.hecha?' hecha':'')+'" data-id="'+esc(t.id)+'"><span class="c'+(t.hecha?' acb':'')+'"></span><span class="txt">'+esc(t.texto)+'</span>'+
+       (quien?' <span class="quien '+cq+'">'+esc(quien)+'</span>':'')+'<button class="x" data-id="'+esc(t.id)+'">×</button></div>';}
+  var pend=0;for(var q=0;q<ts.length;q++)if(!ts[q].hecha)pend++;
+  $("faltan").innerHTML=pend?(pend==1?"1 pendiente":pend+" pendientes"):"";
+  $("lista").innerHTML=h||'<div class="vacia">Nada pendiente. Agrega algo o mándalo por correo.</div>';
+  var filas=$("lista").getElementsByTagName("div");
+  for(i=0;i<filas.length;i++)(function(f){
+    if(!f.getAttribute("data-id"))return;
+    tocar(f,function(ev){var x=ev.target||ev.srcElement;
+      if(x.className=="x")return accion("tarea_borrar",{id:x.getAttribute("data-id")});
+      accion("tarea_marcar",{id:f.getAttribute("data-id")});});
+  })(filas[i]);
+
+  /* pie: clima y números */
+  var c=D.clima,primera;
+  if(c){$("temp").innerHTML=c.temp+"°";
+    $("tdesc").innerHTML=esc(c.desc);}
+  if(D.trm){var a=D.trm.cambio;$("dolar").innerHTML="$"+miles(D.trm.valor,0);
+    $("dolare").innerHTML="Dólar, "+(a>0?"sube "+miles(a,0):a<0?"baja "+miles(a,0):"igual");}
+  /* el dólar y la acción son opcionales: las columnas que sobran se reparten el espacio */
+  var cols=[$("temp").parentNode,$("dolar").parentNode,$("bolsa").parentNode],vis=[true,!!D.trm,!!D.accion],nv=0;
+  for(i=0;i<3;i++)if(vis[i])nv++;
+  for(i=0,primera=true;i<3;i++){cols[i].style.display=vis[i]?"block":"none";
+    if(vis[i]){cols[i].style.width=((100-2*(nv-1))/nv)+"%";cols[i].style.marginLeft=primera?"0":"2%";primera=false;}}
+  if(D.accion){var s=D.accion;$("bolsa").innerHTML="US$"+miles(s.precio,2);
+    $("bolsae").innerHTML=esc(s.nombre)+", "+(s.pct>=0?"+":"−")+miles(s.pct,1)+" %";}
+
+  /* cuenta regresiva */
+  var cs=D.cuentas||[],ct=[];
+  for(i=0;i<cs.length;i++)ct.push('<div class="cc"><div class="num ac">'+(cs[i].dias==0?"Hoy":cs[i].dias==1?"Mañana":cs[i].dias+"<small>días</small>")+
+    '</div><div class="lbl">'+(cs[i].dias>1?"para ":"")+esc(cs[i].nombre)+'</div></div>');
+  $("cuenta").innerHTML=ct.join("");
+
+  /* fotos */
+  $("correo1").innerHTML=esc(D.alias||"el correo del panel");
+  var hay=(D.fotos||[]).length>0;
+  $("sinfotos").style.display=hay?"none":"block";
+  if(hay&&!fotoActual)siguienteFoto();
+
+  /* mensaje más nuevo */
+  var ms=D.mensajes||[];
+  if(ms.length){var n=ms[0];
+    /* mensaje nuevo: suena y vuelve de modo marco para que se vea */
+    if(ultimoMsg!==null&&n.id!=ultimoMsg&&String(n.id).indexOf("tmp")!==0){if(window.Panel&&Panel.sonar)Panel.sonar();if(enMarco)salirMarco();}
+    ultimoMsg=n.id;$("notade").innerHTML=esc(n.de)+", "+esc(n.fecha);
+    $("notaasunto").innerHTML=esc(n.asunto||"Mensaje");$("notatexto").innerHTML=esc(n.texto).replace(/\n/g,"<br>");
+    $("notamas").innerHTML=ms.length>1?(ms.length-1)+" más":"";$("nota").style.display="block";$("nota").setAttribute("data-id",n.id);}
+  else{$("nota").style.display="none";ultimoMsg="";}
+  $("vista").style.display=ms.length?"none":"block";   /* el mensaje no debe quedar tapado */
+}
+
+var borrada=null,tBorrar=null;
+function avisar(t){$("avisotxt").innerHTML=esc(t);$("aviso").style.display="block";}
+function ocultarAviso(){$("aviso").style.display="none";}
+function deshacer(){clearTimeout(tBorrar);if(borrada){D.tareas.splice(borrada.i,0,borrada.t);borrada=null;render();}ocultarAviso();}
+/* ---------- cámara como sensor: luz del cuarto, alguien pasa, gesto de la mano */
+var CAM={ok:null,luz:-1,oscuro:false,err:""};
+function modoReloj(){return esNoche()||CAM.oscuro;}
+window.camara=function(tipo,v){
+  var ahora=+new Date();
+  if(tipo=="error"){CAM.ok=false;CAM.err=v;return;}
+  CAM.ok=true;
+  if(tipo=="luz"){CAM.luz=+v;
+    var antes=CAM.oscuro;
+    if(!CAM.oscuro&&CAM.luz<18)CAM.oscuro=true;            /* apagaron la luz */
+    else if(CAM.oscuro&&CAM.luz>35)CAM.oscuro=false;        /* la prendieron */
+    if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
+    if(!CAM.oscuro&&antes&&enMarco&&$("marco").className=="reloj"){salirMarco();}
+    return;}
+  if(tipo=="mov"){
+    if(CAM.oscuro)return;                                   /* a oscuras, el panel no se prende por pasar */
+    ultimoToque=ahora;
+    if(enMarco)salirMarco();
+    return;}
+  if(tipo=="mano"){ultimoToque=ahora;
+    if($("capaDisp").style.display=="block"){$("capaDisp").style.display="none";return;}
+    if(enMarco&&$("marco").className=="reloj"){salirMarco();return;}
+    seg=0;siguienteFoto(1);}
+};
+
+/* botón atrás de la tablet: cierra lo que esté abierto */
+window.atras=function(){
+  if($("capaDisp").style.display=="block"){$("capaDisp").style.display="none";return;}
+  if($("nueva").style.display=="block"){cancelarNueva();return;}
+  if(enMarco)salirMarco();};
+function cancelarNueva(){$("nuevatxt").value="";$("nuevatxt").blur();$("nueva").style.display="none";$("agregar").style.display="block";}
+function accion(nombre,params){
+  /* se ve al instante; el servicio confirma después */
+  var ts=D.tareas,i;
+  if(nombre=="tarea_marcar")for(i=0;i<ts.length;i++)if(ts[i].id==params.id)ts[i].hecha=!ts[i].hecha;
+  if(nombre=="tarea_borrar"&&!params.ya){
+    for(i=0;i<ts.length;i++)if(ts[i].id==params.id){borrada={t:ts.splice(i,1)[0],i:i};break;}
+    render();avisar("Tarea borrada");
+    clearTimeout(tBorrar);tBorrar=setTimeout(function(){var b=borrada;borrada=null;ocultarAviso();
+      if(b)accion("tarea_borrar",{id:b.t.id,ya:1});},6000);
+    return;}
+  if(params.ya)delete params.ya;
+  if(nombre=="tarea_nueva")ts.push({id:"tmp"+(+new Date()),texto:params.texto,hecha:false,para:"Ambos"});
+  if(nombre=="mensaje_borrar")D.mensajes.shift();
+  render();
+  pedir(nombre,params,function(ok,datos){if(ok&&datos&&datos.tareas){D=datos;render();}estado(ok,datos);});
+}
+
+/* ---------- versión: avisa cuando el Mac tiene una más nueva */
+var MI_VER=window.Panel&&Panel.version?String(Panel.version()).split("|"):["0","vista previa"],avisoVerHasta=0;
+function revisarVersion(){pedir("version",{},function(ok,v){
+  var nueva=ok&&v&&+v.codigo>+MI_VER[0];
+  $("nuevaver").style.display=nueva&&+new Date()>avisoVerHasta?"block":"none";});}
+var DISP=null;
+function cargarDisp(){pedir("dispositivos",{},function(ok,d){
+  if(!ok||!d||!d.lista){DISP=null;$("disp").innerHTML="";return;}
+  if(ok&&d&&d.lista){DISP=d;
+  var cel=[];for(var i=0;i<d.lista.length;i++)if(/^Celular/.test(d.lista[i].nombre))cel.push(d.lista[i].nombre.replace("Celular de ",""));
+  $("disp").innerHTML="Wi-Fi: "+(cel.length?"celular de "+esc(cel.join(" y "))+", ":"")+d.total+" en total<u class=\"ac\">Ver</u>";}});}
+function verDisp(){if(!DISP)return;var h="";
+  for(var i=0;i<DISP.lista.length;i++){var x=DISP.lista[i];h+='<div class="d">'+esc(x.nombre)+(x.conocido?'':'<span>'+esc(x.ip)+'</span>')+'</div>';}
+  $("displista").innerHTML=h;var bat=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[];
+  $("dispsub").innerHTML="Versión del panel: "+esc(MI_VER[1])+". "+DISP.total+" conectados, revisado a las "+esc(DISP.hora)+"."+
+    (bat.length==2?" Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", conectada.":", sin cargador."):"")+
+    (CAM.ok===false?" Cámara: no disponible ("+esc(CAM.err)+").":CAM.ok?" Cámara: luz "+CAM.luz+(CAM.oscuro?", cuarto oscuro.":", cuarto con luz."):"");
+  $("capaDisp").style.display="block";}
+function cargar(){pedir("datos",{},function(ok,datos){if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
+function estado(ok,err){
+  var e=$("estado");
+  if(ok){e.innerHTML="";return;}
+  var t=D&&D.actualizado?new Date(D.actualizado):null;
+  e.innerHTML=t?"Sin conexión desde las "+dos(t.getHours())+":"+dos(t.getMinutes()):"Conectando… "+esc(String(err||"").substr(0,70));
+}
+
+/* ---------- fotos, con el parpadeo de una pantalla de tinta al cambiar */
+function conFoto(id,fn){if(cacheFoto[id])return fn(cacheFoto[id]);
+  pedir("foto",{id:id},function(ok,d){if(ok&&d&&(d.url||d.data)){cacheFoto[id]=d.url||("data:"+d.tipo+";base64,"+d.data);fn(cacheFoto[id]);}});}
+function siguienteFoto(paso){
+  var fs=D&&D.fotos||[];if(!fs.length)return;
+  iFoto=((iFoto+(paso||1))%fs.length+fs.length)%fs.length;var f=fs[iFoto];
+  var pie=esc(f.titulo||"")+(fs.length>1?'<span class="n">'+(iFoto+1)+" de "+fs.length+"</span>":"");
+  conFoto(f.id,function(url){
+    var im=$("img");im.style.opacity="0";
+    setTimeout(function(){
+      fotoActual=url;im.style.backgroundImage="url("+url+")";$("pie").innerHTML=pie;im.style.opacity="1";
+      if(enMarco){$("marcoimg").style.backgroundImage="url("+url+")";$("marcotit").innerHTML=pie;}
+    },enMarco?0:500);
+  });
+}
+function esNoche(){var h=new Date().getHours();return window.NOCHE||h>=21||h<6;}
+function brillo(v){if(window.Panel&&Panel.brillo)Panel.brillo(v);}
+/* protector: de día las fotos; de noche solo la hora con el brillo al mínimo */
+function entrarMarco(){
+  var noche=modoReloj();
+  if(!noche&&!fotoActual)return;
+  enMarco=true;$("marco").className=noche?"reloj":"";
+  if(!noche){$("marcoimg").style.backgroundImage="url("+fotoActual+")";$("marcotit").innerHTML=$("pie").innerHTML;}
+  $("marcofecha").innerHTML=$("fecha").innerHTML;
+  $("marco").style.display="block";brillo(noche?0.05:0.4);}
+function salirMarco(){enMarco=false;ultimoToque=+new Date();$("marco").style.display="none";brillo(-1);}
+
+/* ---------- reloj */
+function tic(){
+  var d=new Date(),h=dos(d.getHours())+":"+dos(d.getMinutes());
+  $("hora").innerHTML=h;$("marcohora").innerHTML=h;$("marcofecha").innerHTML=$("fecha").innerHTML;
+  var dia=DIAS[d.getDay()];$("fecha").innerHTML=dia.charAt(0).toUpperCase()+dia.substr(1)+" "+d.getDate()+" de "+MESES[d.getMonth()];
+  if(D&&D.verso){var vs=D.verso;
+    $("verso").innerHTML=vs.texto?"“"+esc(vs.texto)+"”":esc(vs.tema);
+    $("cita").innerHTML=esc(vs.cita)+'<span class="mut" style="font-weight:400"> · versículo de la semana</span>';}
+  else{$("verso").innerHTML="";$("cita").innerHTML="";}
+  var noche=esNoche();
+  if(enMarco&&(($("marco").className=="reloj")!=modoReloj())){salirMarco();ultimoToque=0;}
+  var hh=d.getHours(),mom=noche?"noche":hh<12?"":hh<18?"tarde":"atardecer";
+  if(window.MOMENTO!=null)mom=window.MOMENTO;
+  var cls=mom+(GRANDE?(mom?" ":"")+"grande":"");
+  if(document.body.className!=cls)document.body.className=cls;
+  $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
+  var escribiendo=$("nueva").style.display=="block";
+  if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
+}
+
+/* ---------- toques */
+tocar($("lamina"),entrarMarco);
+tocar($("notalisto"),function(){accion("mensaje_borrar",{id:$("nota").getAttribute("data-id")});});
+tocar($("vista"),function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();ev.cancelBubble=true;
+  GRANDE=!GRANDE;try{localStorage.setItem("vista",GRANDE?"grande":"panel");}catch(e){}tic();});
+tocar($("cerrarMarco"),function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();ev.cancelBubble=true;salirMarco();});
+tocar($("marco"),function(ev){
+  var x=ev&&ev.clientX!=null?ev.clientX:-1,w=window.innerWidth||853;
+  if($("marco").className!="reloj"&&x>=0&&(x<w*0.3||x>w*0.7)){seg=0;siguienteFoto(x<w*0.3?-1:1);return;}
+  salirMarco();});
+tocar($("disp"),verDisp);
+tocar($("capaDisp"),function(){$("capaDisp").style.display="none";});
+tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});
+function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";
+  $("nueva").style.display="none";$("agregar").style.display="block";if(v)accion("tarea_nueva",{texto:v});}
+tocar($("guardar"),guardar);
+tocar($("cancelar"),cancelarNueva);
+tocar($("deshacer"),deshacer);
+tocar($("actualizar"),function(){$("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
+tocar($("luego"),function(){avisoVerHasta=+new Date()+6*3600000;$("nuevaver").style.display="none";});
+$("nuevatxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)guardar();};
+document.addEventListener("touchstart",function(){if(!enMarco)ultimoToque=+new Date();},false);
+
+if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=JSON.parse(guardado);render();}catch(e){}}}
+tic();cargar();cargarDisp();
+setInterval(cargarDisp,3*60*1000);
+revisarVersion();setInterval(revisarVersion,15*60*1000);
+setInterval(tic,1000);
+seg=0;
+setInterval(function(){seg++;
+  if(enMarco&&$("marco").className!="reloj"){if(seg%SEG_MARCO==0)siguienteFoto();}
+  else if(seg%SEG_FOTO==0)siguienteFoto();
+},1000);
+setInterval(cargar,60*1000);
+
+/* ---------- datos de ejemplo para ver el diseño en el Mac (en la tablet no se usan) */
+function ejemplo(accion,params,fn){
+  if(!window.EJEMPLO){window.EJEMPLO={actualizado:new Date().toISOString(),alias:"tucorreo+panel@gmail.com",
+    clima:{temp:21,desc:"Llovizna débil",dias:[{nombre:"Hoy",max:22,min:13,lluvia:6},{nombre:"Domingo",max:21,min:11,lluvia:51}]},
+    trm:{valor:3445.69,cambio:-13.74},accion:{nombre:"Netskope",precio:39.29,pct:9.02},
+    verso:{cita:"Lucas 2:10-11",tema:"Les ha nacido un Salvador, que es Cristo",texto:""},
+    cuentas:[{nombre:"Nochebuena",dias:5},{nombre:"Fin de año",dias:12}],
+    personas:["Ana","Leo"],tareas:[{id:"a",texto:"Comprar pan para la cena",hecha:false,para:"Ana"},{id:"b",texto:"Llamar a la abuela",hecha:true,para:"Leo"},{id:"c",texto:"Preparar la clase del domingo",hecha:false,para:"Ambos"}],
+    mensajes:location.hash.indexOf("nota")>=0?[{id:"m",de:"Ana",fecha:"14:02",asunto:"Llego tarde hoy",texto:"Empiecen a comer sin mí, voy saliendo de la reunión."}]:[],
+    fotos:location.hash.indexOf("sinfotos")>=0?[]:[{id:"f1",titulo:"Navidad en familia"}]};
+    window.NOCHE=location.hash.indexOf("noche")>=0;GRANDE=location.hash.indexOf("grande")>=0;
+    if(location.hash.indexOf("tarde")>=0)window.MOMENTO="tarde";if(location.hash.indexOf("atardecer")>=0)window.MOMENTO="atardecer";}
+  if(accion=="foto")return fn(true,{url:window.FOTO_EJEMPLO||""});
+  if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false}]});
+  fn(true,window.EJEMPLO);
+}
+</script>
+</body></html>

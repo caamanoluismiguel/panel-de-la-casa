@@ -1,0 +1,10 @@
+# datos y secretos de cada casa: nunca se suben
+data/
+config.json
+google/despliegue.env
+android/panel.keystore
+android/.clave-keystore
+android/build/
+android/lib/
+__pycache__/
+.DS_Store

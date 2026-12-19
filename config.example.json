@@ -1,0 +1,12 @@
+{
+  "puerto": 8080,
+  "nombres_dispositivos": {
+    "nombre-que-da-el-router": "Nombre fácil",
+    "Galaxy-S24": "Celular de Ana",
+    "iPhone-de-Leo": "Celular de Leo",
+    "HP-Printer": "Impresora"
+  },
+  "ocultar_dispositivos": [
+    "Router"
+  ]
+}
