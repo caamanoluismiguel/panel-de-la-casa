@@ -259,6 +259,18 @@ body.noche #aspFalla{background:#3A1520;color:#FF6B8B}
   #capaAsp .mando{position:relative;left:auto;right:auto;top:auto}
 }
 
+/* toque al reloj */
+#toquePara{margin-top:18px;overflow:hidden}
+#toquePara button{float:left;margin-right:10px;font-size:18px;font-weight:600;background:#fff;border-radius:20px;padding:12px 24px;border:2px solid transparent}
+#toquePara button.si{border-color:currentColor}
+#toqueQue{margin-top:16px;overflow:hidden}
+#toqueQue button{float:left;width:49%;margin:0 0 2% 2%;height:64px;background:#fff;border-radius:18px;font-family:"Serif",serif;font-size:24px;letter-spacing:-.2px}
+#toqueQue button:nth-child(odd){margin-left:0}
+#toqueOtro{margin-top:6px}
+#toqueOtro input{width:60%;font-family:"Sans",sans-serif;font-size:17px;padding:10px 14px;border:0;background:#fff;color:#16161A;border-radius:14px}
+#toqueEnviar{font-size:16px;font-weight:600;color:#fff;border-radius:16px;padding:10px 20px;margin-left:10px}
+body.noche #toquePara button,body.noche #toqueQue button,body.noche #toqueOtro input{background:#1C1C1E;color:#F2F2F5}
+
 /* wifi de invitados, dentro de la lista del wifi */
 #displista{margin-right:300px}
 #invitados{display:none;position:absolute;right:28px;top:84px;width:272px;background:#fff;border-radius:18px;padding:18px;text-align:center;
@@ -296,7 +308,7 @@ body.noche #wclave b{color:#F2F2F5}
   <div id="cverso" class="card"><div id="verso"></div><div id="cita" class="ac"></div></div>
   <div id="tareas" class="card">
     <h2>Hoy<span id="faltan"></span></h2>
-    <div id="atajos"><button id="abrirTempo" class="ac">Temporizador</button><button id="abrirAsp" class="ac">Aspiradora</button></div>
+    <div id="atajos"><button id="abrirToque" class="ac">Toque</button><button id="abrirTempo" class="ac">Temporizador</button><button id="abrirAsp" class="ac">Aspiradora</button></div>
     <div class="lista" id="lista"></div>
     <button id="agregar" class="ac">+ Agregar tarea</button>
     <div id="nueva"><input id="nuevatxt" type="text" maxlength="120" placeholder="¿Qué hay que hacer?"><button id="guardar" class="acb">Guardar</button><button id="cancelar">Cancelar</button></div>
@@ -332,6 +344,11 @@ body.noche #wclave b{color:#F2F2F5}
   <div class="texto" id="notatexto"></div>
   <div class="acciones"><span class="mas" id="notamas"></span><button id="notalisto" class="ac">Listo</button></div>
 </div>
+<div id="capaToque" class="hoja"><button class="cerrar acb" id="cerrarToque">Cerrar</button><h2>Mandar un toque</h2>
+  <div class="sub">Su reloj vibra en unos 10 minutos.</div>
+  <div id="toquePara"></div>
+  <div id="toqueQue"><button data-t="Pensando en ti">Pensando en ti</button><button data-t="Te mando un abrazo">Te mando un abrazo</button><button data-t="Te quiero mucho">Te quiero mucho</button><button data-t="Oye, acuérdate de lo que hablamos">Acuérdate de lo que hablamos</button></div>
+  <div id="toqueOtro"><input id="toquetxt" type="text" maxlength="80" placeholder="O escribe algo corto"><button id="toqueEnviar" class="acb">Enviar</button></div></div>
 <div id="tempos"></div>
 <div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
@@ -427,7 +444,7 @@ function render(){
 }
 
 var borrada=null,tBorrar=null;
-function avisar(t){$("avisotxt").innerHTML=esc(t);$("aviso").style.display="block";}
+function avisar(t,sinDeshacer){$("avisotxt").innerHTML=esc(t);$("deshacer").style.display=sinDeshacer?"none":"block";$("aviso").style.display="block";}
 function ocultarAviso(){$("aviso").style.display="none";}
 function deshacer(){clearTimeout(tBorrar);if(borrada){D.tareas.splice(borrada.i,0,borrada.t);borrada=null;render();}ocultarAviso();}
 /* ---------- cámara como sensor: luz del cuarto, alguien pasa, gesto de la mano */
@@ -515,7 +532,7 @@ function mostrarQR(){var w=DISP&&DISP.wifi;if(!w||!w.nombre||!w.clave)return;
   cv.style.display="block";$("wclave").innerHTML="Clave: <b>"+esc(w.clave)+"</b>";$("wclave").style.display="block";$("verqr").style.display="none";}
 
 /* ---------- hojas */
-var HOJAS=["capaDisp","capaTempo","capaAsp"];
+var HOJAS=["capaDisp","capaTempo","capaAsp","capaToque"];
 function cerrarHojas(){for(var i=0;i<HOJAS.length;i++)$(HOJAS[i]).style.display="none";cerrarAsp();}
 function hojaAbierta(){for(var i=0;i<HOJAS.length;i++)if($(HOJAS[i]).style.display=="block")return true;return false;}
 function parar(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();if(ev)ev.cancelBubble=true;}
@@ -597,6 +614,18 @@ function dibujarRobot(){var cv=$("robot");if(!cv.getContext)return;var x=cv.getC
   x.fillStyle=e?(e.codigo==4?"#E5336D":limpiando?ac:col):"#C7C7CE";x.beginPath();x.arc(0,0,R*0.09,0,2*PI);x.fill();x.globalAlpha=1;
   x.fillStyle=noche?"#48484A":"#C7C7CE";x.beginPath();x.arc(-R*0.5,-R*0.55,R*0.05,0,2*PI);x.arc(R*0.5,-R*0.55,R*0.05,0,2*PI);x.fill();
   x.restore();}
+
+/* ---------- toque: le deja un mimo a alguien; su reloj lo recoge en unos 10 minutos y vibra */
+var TOQUE_PARA="";
+function abrirToque(){cerrarHojas();var ps=(D&&D.personas)||[],h="";
+  if(!TOQUE_PARA||ps.indexOf(TOQUE_PARA)<0)TOQUE_PARA=ps[0]||"";
+  for(var i=0;i<ps.length;i++)h+='<button data-p="'+esc(ps[i])+'" class="quien p'+(i%4)+(ps[i]==TOQUE_PARA?' si':'')+'">A '+esc(ps[i])+'</button>';
+  if(ps.length>2)h+='<button data-p="Ambos" class="quien dos'+(TOQUE_PARA=="Ambos"?' si':'')+'">A todos</button>';
+  $("toquePara").innerHTML=h;$("toquetxt").value="";$("capaToque").style.display="block";}
+function mandarToque(texto){if(!texto||!TOQUE_PARA)return;var para=TOQUE_PARA;
+  $("capaToque").style.display="none";$("toquetxt").blur();avisar("Toque para "+(para=="Ambos"?"todos":para)+": le llega en unos minutos",true);
+  setTimeout(ocultarAviso,5000);
+  pedir("toque",{para:para,texto:texto},function(ok){if(!ok){avisar("No se pudo mandar el toque. Revisa el internet.",true);setTimeout(ocultarAviso,6000);}});}
 function cargar(){pedir("datos",{},function(ok,datos){if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
 function estado(ok,err){
   var e=$("estado");
@@ -650,7 +679,7 @@ function tic(){
   if(document.body.className!=cls)document.body.className=cls;
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
-  var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block";
+  var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
   if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
 }
 
@@ -676,6 +705,13 @@ tocar($("activos"),function(ev){var b=ev.target||ev.srcElement,id=b.getAttribute
 tocar($("apagar"),apagarTempo);tocar($("sonando"),apagarTempo);
 tocar($("abrirAsp"),function(ev){parar(ev);abrirAsp();});
 tocar($("cerrarAsp"),cerrarAsp);
+tocar($("abrirToque"),function(ev){parar(ev);abrirToque();});
+tocar($("cerrarToque"),function(){$("capaToque").style.display="none";});
+tocar($("toquePara"),function(ev){var b=ev.target||ev.srcElement,p=b.getAttribute&&b.getAttribute("data-p");if(!p)return;TOQUE_PARA=p;
+  var bs=$("toquePara").getElementsByTagName("button");for(var i=0;i<bs.length;i++)bs[i].className=bs[i].className.replace(/ si/g,"")+(bs[i]==b?" si":"");});
+tocar($("toqueQue"),function(ev){var b=ev.target||ev.srcElement,t=b.getAttribute&&b.getAttribute("data-t");if(t)mandarToque(t);});
+tocar($("toqueEnviar"),function(){mandarToque($("toquetxt").value.replace(/^\s+|\s+$/g,""));});
+$("toquetxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)mandarToque($("toquetxt").value.replace(/^\s+|\s+$/g,""));};
 tocar($("capaAsp"),function(ev){var b=ev.target||ev.srcElement,o=b.getAttribute&&b.getAttribute("data-o");if(o&&!ASP.envio)aspPedir(o);});
 tocar($("capaDisp"),function(){$("capaDisp").style.display="none";});
 tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});

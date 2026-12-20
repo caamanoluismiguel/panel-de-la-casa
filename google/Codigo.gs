@@ -223,6 +223,29 @@ function doGet(e) {
                      fecha: Utilities.formatDate(new Date(), ZONA, 'HH:mm') });
         escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
       }); return json_(datos_());
+      // toques: el panel o un reloj le deja uno a otra persona; su reloj los recoge cada ~10 minutos y vibra
+      case 'toque': conCandado_(() => {
+        const texto = String(p.texto || 'Te mando un abrazo').trim().slice(0, 80);
+        const ps = personas_();
+        let de = quien;
+        if (quien === 'Panel') de = ps.length === 2 && ps.indexOf(paraQuien_(p.para)) >= 0
+          ? ps.find(x => x !== paraQuien_(p.para)) : 'La casa';
+        const para = paraQuien_(p.para);
+        const destinos = para === 'Ambos' ? ps.filter(x => x !== de) : [para];
+        const ts = leer_('TOQUES', {});
+        destinos.forEach(d => { ts[d] = (ts[d] || []).concat([{ de: de, texto: texto, t: Date.now() }]).slice(-5); });
+        escribir_('TOQUES', ts);
+      }); return json_({ ok: true });
+      case 'toques': {
+        if (quien === 'Panel') return json_({ toques: [] });
+        let r = [];
+        conCandado_(() => {
+          const ts = leer_('TOQUES', {});
+          r = ts[quien] || [];
+          if (r.length) { delete ts[quien]; escribir_('TOQUES', ts); }
+        });
+        return json_({ toques: r });
+      }
       case 'mensaje_borrar': conCandado_(() => {
         escribir_('MENSAJES', leer_('MENSAJES', []).filter(m => m.id !== p.id));
       }); return json_(datos_());
