@@ -345,6 +345,9 @@ var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"
 /* el versículo viene del servicio (hoja de la familia); sin conexión se muestra el último recibido */
 
 function $(id){return document.getElementById(id);}
+/* la hora de la casa (BuildConfig.ZONA, Bogotá por defecto), aunque la tablet tenga otra zona horaria */
+function local(d){d=d||new Date();var z=window.Panel&&Panel.zonaMin?+Panel.zonaMin():null;
+  return z==null||isNaN(z)?d:new Date(d.getTime()+(z+d.getTimezoneOffset())*60000);}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function dos(n){return n<10?"0"+n:""+n;}
 function miles(v,dec){var p=Math.abs(v).toFixed(dec).split(".");return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+(dec?","+p[1]:"");}
@@ -595,7 +598,7 @@ function cargar(){pedir("datos",{},function(ok,datos){if(ok&&datos&&!datos.error
 function estado(ok,err){
   var e=$("estado");
   if(ok){e.innerHTML="";return;}
-  var t=D&&D.actualizado?new Date(D.actualizado):null;
+  var t=D&&D.actualizado?local(new Date(D.actualizado)):null;
   e.innerHTML=t?"Sin conexión desde las "+dos(t.getHours())+":"+dos(t.getMinutes()):"Conectando… "+esc(String(err||"").substr(0,70));
 }
 
@@ -614,7 +617,7 @@ function siguienteFoto(paso){
     },enMarco?0:500);
   });
 }
-function esNoche(){var h=new Date().getHours();return window.NOCHE||h>=21||h<6;}
+function esNoche(){var h=local().getHours();return window.NOCHE||h>=21||h<6;}
 function brillo(v){if(window.Panel&&Panel.brillo)Panel.brillo(v);}
 /* protector: de día las fotos; de noche solo la hora con el brillo al mínimo */
 function entrarMarco(){
@@ -629,7 +632,7 @@ function salirMarco(){enMarco=false;ultimoToque=+new Date();$("marco").style.dis
 
 /* ---------- reloj */
 function tic(){
-  var d=new Date(),h=dos(d.getHours())+":"+dos(d.getMinutes());
+  var d=local(),h=dos(d.getHours())+":"+dos(d.getMinutes());
   $("hora").innerHTML=h;$("marcohora").innerHTML=h;$("marcofecha").innerHTML=$("fecha").innerHTML;
   var dia=DIAS[d.getDay()];$("fecha").innerHTML=dia.charAt(0).toUpperCase()+dia.substr(1)+" "+d.getDate()+" de "+MESES[d.getMonth()];
   if(D&&D.verso){var vs=D.verso;

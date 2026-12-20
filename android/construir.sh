@@ -22,6 +22,7 @@ else
 fi
 URL_MAC="${URL_AYUDANTE:-http://127.0.0.1:8080/}"
 WIFI_CLAVE="${WIFI_CLAVE:-}"
+ZONA="${ZONA:-America/Bogota}"   # zona horaria de la casa (la de la tablet puede estar mal)
 # aspiradora Xiaomi (opcional): IP y token del equipo, de projects/aspiradora/.env o de despliegue.env
 ASP_ENV="${ASPIRADORA_ENV:-$HOME/projects/aspiradora/.env}"
 if [ -z "${MIIO_IP:-}" ] && [ -f "$ASP_ENV" ]; then
@@ -63,6 +64,7 @@ final class BuildConfig {
     static final String CLAVE = "$(esc "$CLAVE")";
     static final String URL_MAC = "$(esc "$URL_MAC")";
     static final String WIFI_CLAVE = "$(esc "$WIFI_CLAVE")";
+    static final String ZONA = "$(esc "$ZONA")";
     static final String MIIO_IP = "$(esc "$MIIO_IP")";
     static final String MIIO_TOKEN = "$(esc "$MIIO_TOKEN")";
     static final String NOMBRES = "$(esc "$NOMBRES")";

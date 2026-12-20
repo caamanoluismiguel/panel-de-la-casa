@@ -239,6 +239,12 @@ public class MainActivity extends Activity {
             return alarma != null && alarma.isPlaying();
         }
 
+        /** Minutos de diferencia con UTC de la zona de la casa ahora (Bogotá: -300). */
+        @JavascriptInterface
+        public int zonaMin() {
+            return java.util.TimeZone.getTimeZone(BuildConfig.ZONA).getOffset(System.currentTimeMillis()) / 60000;
+        }
+
         @JavascriptInterface
         public String ultimo() {
             return prefs.getString("ultimo", "");
