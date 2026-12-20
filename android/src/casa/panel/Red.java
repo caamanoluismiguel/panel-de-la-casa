@@ -60,11 +60,15 @@ final class Red {
         Thread.sleep(2500);
 
         List<String> ips = new ArrayList<String>();
+        Map<String, String> macs = new HashMap<String, String>();
         BufferedReader r = new BufferedReader(new FileReader("/proc/net/arp"));
         String ln = r.readLine();  // encabezado
         while ((ln = r.readLine()) != null) {
             String[] p = ln.trim().split("\\s+");
-            if (p.length >= 4 && p[0].startsWith(base) && "0x2".equals(p[2]) && !"00:00:00:00:00:00".equals(p[3])) ips.add(p[0]);
+            if (p.length >= 4 && p[0].startsWith(base) && "0x2".equals(p[2]) && !"00:00:00:00:00:00".equals(p[3])) {
+                ips.add(p[0]);
+                macs.put(p[0], p[3].toLowerCase(Locale.US));
+            }
         }
         r.close();
         ips.add(propia);
@@ -85,6 +89,11 @@ final class Red {
         JSONArray ocultar = new JSONArray(BuildConfig.OCULTAR.isEmpty() ? "[]" : BuildConfig.OCULTAR);
         JSONArray lista = new JSONArray();
         long ahora = System.currentTimeMillis();
+        // desde cuándo conocemos cada equipo (por su dirección física), para marcar los nuevos
+        android.content.SharedPreferences vistos = c.getSharedPreferences("red", Context.MODE_PRIVATE);
+        boolean primeraVez = !vistos.getBoolean("iniciado", false);
+        android.content.SharedPreferences.Editor ed = vistos.edit();
+        SimpleDateFormat dia = new SimpleDateFormat("d MMM", new Locale("es"));
         for (int i = 0; i < ips.size(); i++) {
             String host = "";
             try { host = nombres.get(i).get(3, TimeUnit.SECONDS); } catch (Exception e) { }
@@ -92,10 +101,22 @@ final class Red {
             String nombre = x.equals(propia) ? "Este panel" : mapa.optString(host, host.isEmpty() ? "Sin nombre" : host);
             if (contiene(ocultar, nombre)) continue;
             boolean conocido = x.equals(propia) || mapa.has(host);
-            lista.put(new JSONObject().put("nombre", nombre).put("ip", x).put("conocido", conocido));
+            JSONObject o = new JSONObject().put("nombre", nombre).put("ip", x).put("conocido", conocido);
+            String mac = macs.get(x);
+            if (mac != null) {
+                long desde = vistos.getLong(mac, -1);
+                if (desde < 0) { desde = primeraVez ? 0 : ahora; ed.putLong(mac, desde); }
+                // segundo dígito 2, 6, A o E: dirección inventada por el equipo (celulares y relojes la cambian)
+                int b0 = Integer.parseInt(mac.substring(0, 2), 16);
+                o.put("mac", mac.toUpperCase(Locale.US)).put("privada", (b0 & 2) != 0)
+                 .put("desde", desde == 0 ? "" : dia.format(new Date(desde)))
+                 .put("nuevo", !conocido && desde > 0 && ahora - desde < 24 * 3600 * 1000L);
+            }
+            lista.put(o);
             if (nombre.startsWith("Celular de ")) synchronized (VISTO) { VISTO.put(nombre.substring(11), ahora); }
         }
         ex.shutdownNow();
+        ed.putBoolean("iniciado", true).apply();
 
         JSONArray enCasa = new JSONArray();
         synchronized (VISTO) {

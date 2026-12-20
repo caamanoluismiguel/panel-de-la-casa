@@ -93,14 +93,44 @@ button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padd
 .col .e{font-size:13px;color:#5E5E66;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #estado{position:absolute;right:30px;top:20px;font-size:12px;color:#8A8A93}
 
-/* lista del wifi */
-#capaDisp{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#F2F2F5;z-index:20;padding:24px 28px}
-#capaDisp h2{font-size:28px;font-weight:700;margin:0 0 2px;letter-spacing:-.6px}
-#capaDisp .sub{font-size:14px;color:#8A8A93;margin-bottom:14px}
-#displista{background:#fff;border-radius:18px;padding:4px 18px;overflow:hidden}
-#capaDisp .d{float:left;width:50%;padding:10px 0;font-size:17px;border-bottom:1px solid #EDEDF1;box-sizing:border-box;-webkit-box-sizing:border-box}
-#capaDisp .d span{font-size:13px;color:#8A8A93;margin-left:6px}
-#capaDisp .cerrar{position:absolute;right:28px;top:28px;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px}
+/* ---------- el Wi-Fi de la casa: personas, equipos y los que no conocemos */
+#capaDisp{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#F2F2F5;z-index:20;padding:22px 28px;
+  box-sizing:border-box;-webkit-box-sizing:border-box}
+#capaDisp h2{font-size:28px;font-weight:700;margin:0;letter-spacing:-.6px}
+#capaDisp .sub{font-size:14px;color:#8A8A93;margin:2px 0 0}
+#capaDisp .cerrar{position:absolute;right:28px;top:24px;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px}
+#displista{position:absolute;left:28px;right:318px;top:86px;bottom:16px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.grupo{font-size:14px;font-weight:600;color:#8A8A93;margin:14px 0 7px}
+.grupo:first-child{margin-top:0}
+.caja{background:#fff;border-radius:18px;padding:2px 16px;overflow:hidden}
+.eq{padding:11px 0;border-top:1px solid #EDEDF1;overflow:hidden}
+.eq:first-child{border-top:0}
+.eq .ic{float:left;width:34px;height:34px;border-radius:17px;margin-right:12px;color:#fff;font-size:15px;font-weight:700;text-align:center;line-height:34px}
+.eq .n{font-size:17px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq .m{font-size:13px;color:#8A8A93;line-height:16px;margin-top:1px}
+.eq .m b{font-weight:600}
+.eq .mas{display:none;clear:both;margin:10px 0 2px 46px;font-size:14px;color:#5E5E66;line-height:21px}
+.eq.abierto .mas{display:block}
+.eq .nuevo{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#FF453A;border-radius:9px;padding:0 7px;line-height:18px;margin-left:6px;vertical-align:2px}
+.personas{overflow:hidden}
+.persona{float:left;width:49%;margin:0 0 2% 2%;background:#fff;border-radius:18px;padding:12px 14px;box-sizing:border-box;-webkit-box-sizing:border-box}
+.persona:nth-child(odd){margin-left:0}
+.persona .n{font-size:19px;font-weight:700;letter-spacing:-.3px}
+.persona .m{font-size:13px;color:#8A8A93;margin-top:2px}
+.persona .punto{display:inline-block;width:9px;height:9px;border-radius:5px;background:#C7C7CC;margin-right:6px;vertical-align:1px}
+.persona.casa .punto{background:#30D158}
+#lado{position:absolute;right:28px;top:86px;bottom:16px;width:272px;overflow-y:auto}
+.tarj{background:#fff;border-radius:18px;padding:16px 18px;margin-bottom:12px;box-sizing:border-box;-webkit-box-sizing:border-box}
+.tarj .tit{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.tarj .lin{font-size:14px;color:#5E5E66;line-height:21px;margin-top:4px}
+#buscarVer{margin-top:12px;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:9px 16px}
+#verEstado{font-size:14px;line-height:20px;margin-top:10px;display:none}
+#instalarVer{display:none;margin-top:10px;font-size:15px;font-weight:700;color:#fff;background:#30D158;border-radius:16px;padding:9px 16px}
+body.noche #capaDisp{background:#000;color:#F2F2F5}
+body.noche .caja,body.noche .persona,body.noche .tarj{background:#1C1C1E}
+body.noche .eq{border-color:#2C2C2E}
+body.noche .eq .mas,body.noche .tarj .lin{color:#AEAEB2}
+@media (orientation:portrait){#displista{right:28px;bottom:300px}#lado{left:28px;width:auto;top:auto;height:270px}}
 
 /* ---------- la foto en grande */
 #marco{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#000;color:#fff;z-index:10}
@@ -201,8 +231,6 @@ body.noche .t.hecha .txt{color:#636366}
 body.noche #lamina{background:#1C1C1E}
 body.noche #lamina .img{opacity:.75}
 body.noche #nueva input{background:#2C2C2E;color:#F2F2F5}
-body.noche #capaDisp{background:#000;color:#F2F2F5}
-body.noche #capaDisp .d{border-color:#2C2C2E}
 
 /* ---------- atajos en la tarjeta de tareas */
 #atajos{position:absolute;right:14px;top:11px}
@@ -276,19 +304,15 @@ body.noche #aspFalla{background:#3A1520;color:#FF6B8B}
 body.noche #toquePara button,body.noche #toqueQue button,body.noche #toqueOtro input{background:#1C1C1E;color:#F2F2F5}
 
 /* wifi de invitados, dentro de la lista del wifi */
-#displista{margin-right:300px}
-#invitados{display:none;position:absolute;right:28px;top:84px;width:272px;background:#fff;border-radius:18px;padding:18px;text-align:center;
-  box-sizing:border-box;-webkit-box-sizing:border-box}
+#invitados{display:none;text-align:center}
 #invitados .tit{font-size:19px;font-weight:700;letter-spacing:-.3px}
 #invitados .red{font-size:15px;color:#5E5E66;margin-top:3px;word-break:break-all}
 #qr{display:none;margin:14px auto 6px;border-radius:8px}
 #wclave{display:none;font-size:15px;color:#5E5E66}
 #wclave b{color:#16161A;font-weight:600}
 #verqr{margin-top:16px;font-size:16px;font-weight:600;color:#fff;border-radius:18px;padding:10px 20px}
-#enCasa{font-size:19px;font-weight:600;margin-bottom:10px}
-body.noche #invitados{background:#1C1C1E}
 body.noche #wclave b{color:#F2F2F5}
-@media (orientation:portrait){#displista{margin-right:0}#invitados{position:static;width:auto;margin-top:14px}}
+
 </style></head>
 <body>
 
@@ -327,8 +351,13 @@ body.noche #wclave b{color:#F2F2F5}
 <div id="nuevaver">Hay una versión nueva del panel<button id="actualizar">Actualizar</button><button id="luego">Más tarde</button></div>
 <div id="aviso"><span id="avisotxt"></span><button id="deshacer">Deshacer</button></div>
 
-<div id="capaDisp"><button class="cerrar acb" id="cerrarDisp">Cerrar</button><h2>En el Wi-Fi de la casa</h2><div class="sub" id="dispsub"></div><div id="enCasa"></div><div id="displista"></div>
-  <div id="invitados"><div class="tit">Wi-Fi para invitados</div><div class="red" id="wnombre"></div><canvas id="qr"></canvas><div id="wclave"></div><button id="verqr" class="acb">Mostrar el código</button></div></div>
+<div id="capaDisp"><button class="cerrar acb" id="cerrarDisp">Cerrar</button><h2>Wi-Fi de la casa</h2><div class="sub" id="dispsub"></div>
+  <div id="displista"></div>
+  <div id="lado">
+    <div class="tarj" id="tarjPanel"><div class="tit">Este panel</div><div class="lin" id="panelInfo"></div>
+      <button id="buscarVer" class="acb">Buscar actualización</button><div id="verEstado"></div><button id="instalarVer">Instalar</button></div>
+    <div class="tarj" id="invitados"><div class="tit">Wi-Fi para invitados</div><div class="lin" id="wnombre"></div><canvas id="qr"></canvas><div id="wclave"></div><button id="verqr" class="acb">Mostrar el código</button></div>
+  </div></div>
 
 <div id="capaTempo" class="hoja"><button class="cerrar acb" id="cerrarTempo">Cerrar</button><h2>Temporizador</h2><div class="sub">Toca los minutos. Puedes tener hasta tres a la vez.</div>
   <div id="minutos"><button data-m="3"><span class="n ac">3</span><span class="u">minutos</span></button><button data-m="5"><span class="n ac">5</span><span class="u">minutos</span></button><button data-m="10"><span class="n ac">10</span><span class="u">minutos</span></button><button data-m="15"><span class="n ac">15</span><span class="u">minutos</span></button></div>
@@ -505,7 +534,7 @@ function accion(nombre,params){
 var MI_VER=window.Panel&&Panel.version?String(Panel.version()).split("|"):["0","vista previa"],avisoVerHasta=0;
 function revisarVersion(){pedir("version",{},function(ok,v){
   var nueva=ok&&v&&+v.codigo>+MI_VER[0];
-  $("nuevaver").style.display=nueva&&+new Date()>avisoVerHasta?"block":"none";});}
+  $("nuevaver").style.display=nueva&&+new Date()>avisoVerHasta&&$("capaDisp").style.display!="block"?"block":"none";});}
 var DISP=null;
 function cargarDisp(){pedir("dispositivos",{},function(ok,d){
   if(!ok||!d||!d.lista){DISP=null;$("disp").innerHTML="";return;}
@@ -513,17 +542,54 @@ function cargarDisp(){pedir("dispositivos",{},function(ok,d){
   var casa=d.enCasa||[];
   $("disp").innerHTML=(casa.length?"En casa: "+esc(y(casa))+" · ":"")+d.total+" en el Wi-Fi<u class=\"ac\">Ver</u>";}});}
 function y(l){return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" y "+l[l.length-1];}
-function verDisp(){if(!DISP)return;var h="";
-  for(var i=0;i<DISP.lista.length;i++){var x=DISP.lista[i];h+='<div class="d">'+esc(x.nombre)+(x.conocido?'':'<span>'+esc(x.ip)+'</span>')+'</div>';}
-  $("displista").innerHTML=h;
-  var casa=DISP.enCasa||[];$("enCasa").innerHTML=casa.length?"En casa: "+esc(y(casa)):"";
+var COLORES=["#0A84FF","#FF9F0A","#BF5AF2","#30B0C7","#FF375F","#34C759","#5E5CE6","#AC8E68"];
+function colorDe(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))%997;return COLORES[h%COLORES.length];}
+function detalleEq(x){var l=[];
+  if(x.ip)l.push("Dirección en la red: <b>"+esc(x.ip)+"</b>");
+  if(x.mac)l.push("Identificador físico: "+esc(x.mac)+(x.privada?" (privado: lo inventa el equipo, típico de celulares y relojes)":""));
+  if(x.mac)l.push(x.desde?"Visto por primera vez el "+esc(x.desde):"Ya estaba en la red cuando el panel empezó a anotar");
+  return l.join("<br>");}
+function filaEq(x,i){var desc=!x.conocido;
+  var ini=x.nombre=="Este panel"?"P":desc?"?":x.nombre.charAt(0).toUpperCase();
+  var sub=desc?(x.privada?"Dirección privada · celular, reloj o tablet":"Equipo sin nombre")+" · "+esc(x.ip||""):esc(x.ip||"");
+  return '<div class="eq" data-i="'+i+'"><div class="ic" style="background:'+(desc?"#8E8E93":colorDe(x.nombre))+'">'+esc(ini)+'</div>'+
+    '<div class="n">'+esc(desc&&x.nombre=="Sin nombre"?"Sin identificar":x.nombre)+(x.nuevo?'<span class="nuevo">Nuevo</span>':'')+'</div>'+
+    '<div class="m">'+sub+'</div><div class="mas">'+detalleEq(x)+'</div></div>';}
+function verDisp(){if(!DISP)return;
+  var gente={},orden=[],equipos=[],raros=[],casa=DISP.enCasa||[];
+  for(var i=0;i<DISP.lista.length;i++){var x=DISP.lista[i],m=/^(Celular|Reloj) de (.+)$/.exec(x.nombre);
+    if(m&&x.conocido){if(!gente[m[2]]){gente[m[2]]=[];orden.push(m[2]);}gente[m[2]].push(m[1].toLowerCase());}
+    else if(x.conocido)equipos.push(i);else raros.push(i);}
+  for(var c=0;c<casa.length;c++)if(!gente[casa[c]]){gente[casa[c]]=[];orden.push(casa[c]);}
+  var h="";
+  if(orden.length){h+='<div class="grupo">Personas</div><div class="personas">';
+    for(var p=0;p<orden.length;p++){var n=orden[p],en=false,g=gente[n];for(var c2=0;c2<casa.length;c2++)if(casa[c2]==n)en=true;
+      h+='<div class="persona'+(en?' casa':'')+'"><div class="n"><span class="punto"></span>'+esc(n)+'</div><div class="m">'+
+        (en?"En casa":"Fuera de casa")+(g.length?" · "+esc(y(g))+" en el Wi-Fi":"")+'</div></div>';}
+    h+='</div>';}
+  if(equipos.length){h+='<div class="grupo">Equipos de la casa</div><div class="caja">';
+    for(var e=0;e<equipos.length;e++)h+=filaEq(DISP.lista[equipos[e]],equipos[e]);h+='</div>';}
+  if(raros.length){h+='<div class="grupo">Sin identificar ('+raros.length+') · toca uno para ver más</div><div class="caja">';
+    for(var r=0;r<raros.length;r++)h+=filaEq(DISP.lista[raros[r]],raros[r]);h+='</div>';}
+  $("displista").innerHTML=h;$("displista").scrollTop=0;
   var w=DISP.wifi||{};$("invitados").style.display=w.nombre&&w.clave?"block":"none";
   $("wnombre").innerHTML=esc(w.nombre||"");$("qr").style.display="none";$("wclave").style.display="none";$("verqr").style.display="inline-block";
   var bat=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[];
-  $("dispsub").innerHTML="Versión del panel: "+esc(MI_VER[1])+". "+DISP.total+" conectados, revisado a las "+esc(DISP.hora)+"."+
-    (bat.length==2?" Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", conectada.":", sin cargador."):"")+
-    (CAM.ok===false?" Cámara: no disponible ("+esc(CAM.err)+").":CAM.ok?" Cámara: luz "+CAM.luz+(CAM.oscuro?", cuarto oscuro.":", cuarto con luz."):"");
+  $("dispsub").innerHTML=DISP.total+" conectados · revisado a las "+esc(DISP.hora);
+  $("panelInfo").innerHTML="Versión del "+esc(MI_VER[1])+
+    (bat.length==2?"<br>Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", cargando":", sin cargador"):"")+
+    (CAM.ok===false?"<br>Cámara: no disponible":CAM.ok?"<br>Cámara: "+(CAM.oscuro?"cuarto oscuro":"cuarto con luz"):"");
+  $("verEstado").style.display="none";$("instalarVer").style.display="none";$("buscarVer").style.display="inline-block";$("buscarVer").innerHTML="Buscar actualización";
+  $("nuevaver").style.display="none";  /* aquí está su propio botón */
   $("capaDisp").style.display="block";}
+
+/* ---------- buscar actualización a mano, desde la tarjeta del panel */
+function buscarVersion(){$("buscarVer").style.display="none";$("instalarVer").style.display="none";
+  $("verEstado").style.display="block";$("verEstado").innerHTML="Buscando…";
+  pedir("version",{},function(ok,v){
+    if(!ok||!v||!v.codigo){$("verEstado").innerHTML="No se pudo revisar: el Mac está apagado o no se alcanza por el Wi-Fi.";$("buscarVer").style.display="inline-block";$("buscarVer").innerHTML="Intentar otra vez";return;}
+    if(+v.codigo>+MI_VER[0]){$("verEstado").innerHTML="Hay una versión nueva: <b>"+esc(v.nombre||"")+"</b>";$("instalarVer").style.display="inline-block";}
+    else{$("verEstado").innerHTML="Ya tienes la última versión.";$("buscarVer").style.display="inline-block";$("buscarVer").innerHTML="Buscar otra vez";}});}
 
 /* ---------- wifi de invitados: código QR que el celular del invitado lee con la cámara */
 function wifiEsc(s){return String(s).replace(/([\\;,:"])/g,"\\$1");}
@@ -717,7 +783,11 @@ tocar($("toqueQue"),function(ev){var b=ev.target||ev.srcElement,t=b.getAttribute
 tocar($("toqueEnviar"),function(){mandarToque($("toquetxt").value.replace(/^\s+|\s+$/g,""));});
 $("toquetxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)mandarToque($("toquetxt").value.replace(/^\s+|\s+$/g,""));};
 tocar($("capaAsp"),function(ev){var b=ev.target||ev.srcElement,o=b.getAttribute&&b.getAttribute("data-o");if(o&&!ASP.envio)aspPedir(o);});
-tocar($("capaDisp"),function(){$("capaDisp").style.display="none";});
+tocar($("displista"),function(ev){parar(ev);var b=ev.target||ev.srcElement;while(b&&b!=$("displista")&&!b.getAttribute("data-i"))b=b.parentNode;
+  if(b&&b!=$("displista"))b.className=/abierto/.test(b.className)?"eq":"eq abierto";});
+tocar($("buscarVer"),function(ev){parar(ev);buscarVersion();});
+tocar($("instalarVer"),function(ev){parar(ev);$("instalarVer").style.display="none";$("verEstado").innerHTML="Descargando… el Kindle te pedirá instalarla.";
+  $("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
 tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});
 function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";
   $("nueva").style.display="none";$("agregar").style.display="block";if(v)accion("tarea_nueva",{texto:v});}
@@ -756,7 +826,8 @@ function ejemplo(accion,params,fn){
   if(accion=="foto")return fn(true,{url:window.FOTO_EJEMPLO||""});
   if(accion=="aspiradora"){var o=params.orden,c=o=="limpiar"||o=="bordes"||o=="punto"||o=="seguir"?2:o=="pausa"?3:o=="base"?6:window.ASP_EJ||5;window.ASP_EJ=c;
     return setTimeout(function(){fn(true,{codigo:c,estado:["","Quieta","Limpiando","En pausa","Con un problema","Cargando","Volviendo a la base","Carga completa"][c],falla:"",modo:"zigzag",m2:14,minutos:21,bateria:72,carga:c==5?2:1,filtro:64,cepillo:80});},300);}
-  if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",enCasa:["Ana","Leo"],wifi:{nombre:"Casa de ejemplo",clave:"clave-de-ejemplo"},lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false}]});
+  if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",enCasa:["Ana","Leo"],wifi:{nombre:"Casa de ejemplo",clave:"clave-de-ejemplo"},lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false,mac:"6A:21:9C:04:11:3B",privada:true,desde:"20 dic",nuevo:true},{nombre:"Sin nombre",ip:"192.168.1.40",conocido:false,mac:"B8:50:D8:00:11:22",privada:false,desde:""}]});
+  if(accion=="version")return fn(true,{codigo:1,nombre:"20 dic, 09:30"});
   fn(true,window.EJEMPLO);
 }
 </script>
