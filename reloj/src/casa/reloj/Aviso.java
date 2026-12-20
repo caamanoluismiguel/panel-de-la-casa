@@ -147,26 +147,61 @@ public class Aviso extends Activity {
         try { startActivityForResult(i, DICTAR); } catch (ActivityNotFoundException e) { escribir(); }
     }
 
+    /** Pantalla propia para escribir: el texto arriba y un botón grande de Enviar. Cualquier tecla de acción también envía. */
     void escribir() {
+        if (capa != null) raiz.removeView(capa);
+        capa = new LinearLayout(this);
+        capa.setOrientation(LinearLayout.VERTICAL);
+        capa.setGravity(Gravity.CENTER);
+        capa.setBackgroundColor(Color.BLACK);
+        capa.setClickable(true);
+        int pad = Math.round(getResources().getDisplayMetrics().widthPixels * 0.14f);
+        capa.setPadding(pad, 0, pad, 0);
+        capa.addView(texto("Escribe el aviso", 13, GRIS, false));
         final EditText e = new EditText(this);
         e.setTextColor(Color.WHITE);
-        e.setHint("Escribe el aviso");
+        e.setTextSize(17);
+        e.setGravity(Gravity.CENTER);
+        e.setHint("Toca para escribir");
+        e.setHintTextColor(0xFF5F6368);
+        e.setBackgroundTintList(ColorStateList.valueOf(AZUL));
         e.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         e.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int id, android.view.KeyEvent k) {
+                // Samsung manda "Listo" o Enter según el teclado: cualquiera de los dos envía
                 String s = e.getText().toString().trim();
                 if (!s.isEmpty()) enviar(s);
                 return true;
             }
         });
-        new android.app.AlertDialog.Builder(this).setView(e).setPositiveButton("Enviar", new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) {
+        LinearLayout.LayoutParams lpe = new LinearLayout.LayoutParams(-1, -2);
+        lpe.topMargin = dp(6);
+        capa.addView(e, lpe);
+        TextView env = chip("Enviar", AZUL, true, new View.OnClickListener() {
+            public void onClick(View v) {
                 String s = e.getText().toString().trim();
                 if (!s.isEmpty()) enviar(s);
             }
-        }).show();
+        });
+        env.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        capa.addView(env, margen(dp(14)));
+        raiz.addView(capa, new FrameLayout.LayoutParams(-1, -1));
         e.requestFocus();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                android.view.inputmethod.InputMethodManager im =
+                        (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (im != null) im.showSoftInput(e, 0);
+            }
+        }, 200);
+    }
+
+    /** Atrás cierra la pantalla de escribir o el error; si no hay ninguna, sale de la app. */
+    @Override
+    public void onBackPressed() {
+        if (capa != null) { raiz.removeView(capa); capa = null; lista.requestFocus(); return; }
+        super.onBackPressed();
     }
 
     @Override
