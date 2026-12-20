@@ -208,6 +208,10 @@ body.noche #capaDisp .d{border-color:#2C2C2E}
 #atajos{position:absolute;right:14px;top:11px}
 #atajos button{font-size:14px;font-weight:600;background:#F2F2F5;border-radius:15px;padding:7px 13px;margin-left:6px}
 body.noche #atajos button{background:#2C2C2E}
+/* con la foto grande la columna es angosta: los atajos van en su propia fila, debajo de "Hoy" */
+body.grande #atajos{position:static;white-space:nowrap;margin:0 0 2px}
+body.grande #atajos button{font-size:13px;padding:6px 10px;margin:0 4px 0 0}
+@media (orientation:landscape){body.grande .lista{max-height:146px}}
 
 /* ---------- hojas a pantalla completa: temporizador y aspiradora */
 .hoja{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#F2F2F5;z-index:20;padding:24px 28px;
