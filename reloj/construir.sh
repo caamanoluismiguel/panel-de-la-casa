@@ -15,7 +15,8 @@ cat > build/gen/casa/reloj/BuildConfig.java <<EOT
 package casa.reloj;
 final class BuildConfig { static final String URL_SCRIPT = "$URL_SCRIPT"; static final String CLAVE = "$CLAVE"; }
 EOT
-"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 30 --target-sdk-version 34 \
+"$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml -R build/res.zip --auto-add-overlay --min-sdk-version 30 --target-sdk-version 34 \
   --version-code $(( $(date +%s) / 60 )) --version-name "$(date +%Y.%m.%d)"
 javac -source 8 -target 8 -bootclasspath "$JAR" -classpath "$JAR" -Xlint:-options -nowarn -d build/clases src/casa/reloj/*.java build/gen/casa/reloj/BuildConfig.java
 "$BT/d8" --min-api 30 --lib "$JAR" --output build/dex $(find build/clases -name '*.class')
