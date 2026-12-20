@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private SSLSocketFactory tls;      // null si Conscrypt no cargó
     private String errorTls = "";
+    private Aspiradora aspiradora;
+    private android.media.Ringtone alarma;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -113,10 +115,14 @@ public class MainActivity extends Activity {
                                 return;
                             }
                         }
-                        // los dispositivos del Wi-Fi solo los sabe el Mac de la casa
-                        txt = "dispositivos".equals(accion) ? get(BuildConfig.URL_MAC + "dispositivos")
-                            : "version".equals(accion) ? get(BuildConfig.URL_MAC + "version.json")
-                                                            : consultar(accion, params);
+                        // el Wi-Fi y la aspiradora los ve la propia tablet; el resto viene de Google
+                        if ("dispositivos".equals(accion)) txt = Red.escanear(MainActivity.this);
+                        else if ("aspiradora".equals(accion)) {
+                            if (aspiradora == null) aspiradora = new Aspiradora();
+                            txt = aspiradora.hacer(new JSONObject(params).optString("orden", "estado"));
+                        }
+                        else txt = "version".equals(accion) ? get(BuildConfig.URL_MAC + "version.json")
+                                                             : consultar(accion, params);
                         JSONObject o = new JSONObject(txt);
                         if (o.has("error")) throw new Exception("servicio: " + o.getString("error"));
                         if ("foto".equals(accion)) txt = guardarFoto(o, new JSONObject(params).optString("id"));
@@ -202,6 +208,35 @@ public class MainActivity extends Activity {
                         android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION));
                 if (r != null) r.play();
             } catch (Throwable t) { /* sin sonido no pasa nada */ }
+        }
+
+        /** Alarma del temporizador: suena en bucle, con el volumen de alarma, hasta que la pantalla la pare. */
+        @JavascriptInterface
+        public void alarma(final boolean sonar) {
+            ui.post(new Runnable() {
+                public void run() {
+                    try {
+                        if (alarma != null) { alarma.stop(); alarma = null; }
+                        if (!sonar) return;
+                        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                        am.setStreamVolume(android.media.AudioManager.STREAM_ALARM,
+                                am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0);
+                        android.net.Uri u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM);
+                        if (u == null) u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+                        alarma = android.media.RingtoneManager.getRingtone(MainActivity.this, u);
+                        if (alarma != null) {
+                            alarma.setStreamType(android.media.AudioManager.STREAM_ALARM);
+                            alarma.play();
+                        }
+                    } catch (Throwable t) { /* sin sonido, la pantalla igual avisa */ }
+                }
+            });
+        }
+
+        /** El tono de alarma de Android no se repite solo en 4.0: la pantalla lo vuelve a pedir. */
+        @JavascriptInterface
+        public boolean alarmaSonando() {
+            return alarma != null && alarma.isPlaying();
         }
 
         @JavascriptInterface

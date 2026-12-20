@@ -202,6 +202,76 @@ body.noche #lamina .img{opacity:.75}
 body.noche #nueva input{background:#2C2C2E;color:#F2F2F5}
 body.noche #capaDisp{background:#000;color:#F2F2F5}
 body.noche #capaDisp .d{border-color:#2C2C2E}
+
+/* ---------- atajos en la tarjeta de tareas */
+#atajos{position:absolute;right:14px;top:11px}
+#atajos button{font-size:14px;font-weight:600;background:#F2F2F5;border-radius:15px;padding:7px 13px;margin-left:6px}
+body.noche #atajos button{background:#2C2C2E}
+
+/* ---------- hojas a pantalla completa: temporizador y aspiradora */
+.hoja{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#F2F2F5;z-index:20;padding:24px 28px;
+  box-sizing:border-box;-webkit-box-sizing:border-box}
+.hoja h2{font-size:28px;font-weight:700;margin:0 0 2px;letter-spacing:-.6px}
+.hoja .sub{font-size:15px;color:#8A8A93;min-height:20px}
+.hoja .cerrar{position:absolute;right:28px;top:28px;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px;z-index:2}
+body.noche .hoja{background:#000;color:#F2F2F5}
+
+/* temporizador */
+#minutos{margin-top:22px;overflow:hidden}
+#minutos button{float:left;width:23.5%;margin-left:2%;height:150px;background:#fff;border-radius:22px;text-align:center}
+#minutos button:first-child{margin-left:0}
+#minutos .n{display:block;font-family:"Serif",serif;font-size:84px;line-height:1;letter-spacing:-2px}
+#minutos .u{display:block;font-size:15px;font-weight:600;color:#8A8A93;margin-top:4px}
+#activos{margin-top:16px}
+.activo{background:#fff;border-radius:18px;padding:12px 18px;margin-bottom:10px;overflow:hidden;font-size:17px;line-height:34px}
+.activo .r{font-family:"Serif",serif;font-size:36px;margin-right:12px;vertical-align:middle}
+.activo button{float:right;font-size:15px;font-weight:600;color:#8A8A93;line-height:34px}
+body.noche #minutos button,body.noche .activo{background:#1C1C1E}
+#tempos{position:absolute;left:0;right:0;top:12px;text-align:center;z-index:25;pointer-events:none}
+#tempos span{display:inline-block;background:rgba(30,30,34,.88);color:#fff;border-radius:16px;padding:6px 14px;margin:0 4px;font-size:16px;font-weight:600}
+#tempos b{font-weight:400;opacity:.7;margin-left:6px}
+#sonando{display:none;position:absolute;left:0;top:0;right:0;bottom:0;z-index:40;color:#fff;text-align:center}
+#sonando .t1{font-family:"Serif",serif;font-size:130px;line-height:1;margin-top:96px;letter-spacing:-3px;-webkit-transition:opacity .3s}
+#sonando .t2{font-size:22px;font-weight:600;margin-top:12px;opacity:.9}
+#apagar{margin-top:40px;font-size:24px;font-weight:700;background:#fff;border-radius:32px;padding:16px 52px}
+@media (orientation:portrait){#minutos button{width:49%;margin:0 0 2% 2%;height:130px}#minutos button:nth-child(odd){margin-left:0}#sonando .t1{margin-top:220px}}
+
+/* aspiradora */
+#capaAsp .lado{position:absolute;left:20px;top:20px;bottom:20px;width:42%;text-align:center}
+#robot{display:block;margin:0 auto}
+#aspBat{font-family:"Serif",serif;font-size:46px;line-height:1;margin-top:4px;letter-spacing:-1px}
+#aspBat small{font-family:"Sans",sans-serif;font-size:16px;font-weight:600;margin-left:3px}
+#aspCarga{font-size:15px;color:#8A8A93;margin-top:4px}
+#capaAsp .mando{position:absolute;left:46%;right:28px;top:24px}
+#aspFalla{display:none;margin-top:12px;background:#FFE9EF;color:#C4204F;border-radius:14px;padding:10px 14px;font-size:16px;font-weight:600}
+#aspPrincipal{display:block;width:100%;height:76px;margin-top:20px;border-radius:22px;color:#fff;font-size:22px;font-weight:700;letter-spacing:-.3px}
+.fila{margin-top:12px;overflow:hidden}
+.fila button{float:left;width:49%;margin-left:2%;height:60px;background:#fff;border-radius:18px;font-size:17px;font-weight:600}
+.fila button:first-child{margin-left:0}
+.fila button.mut{color:#8A8A93}
+#aspPie{margin-top:16px;font-size:14px;color:#8A8A93}
+body.noche .fila button{background:#1C1C1E}
+body.noche #aspFalla{background:#3A1520;color:#FF6B8B}
+#capaAsp button.enviando{opacity:.55}
+@media (orientation:portrait){
+  #capaAsp .lado{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-top:6px}
+  #capaAsp .mando{position:relative;left:auto;right:auto;top:auto}
+}
+
+/* wifi de invitados, dentro de la lista del wifi */
+#displista{margin-right:300px}
+#invitados{display:none;position:absolute;right:28px;top:84px;width:272px;background:#fff;border-radius:18px;padding:18px;text-align:center;
+  box-sizing:border-box;-webkit-box-sizing:border-box}
+#invitados .tit{font-size:19px;font-weight:700;letter-spacing:-.3px}
+#invitados .red{font-size:15px;color:#5E5E66;margin-top:3px;word-break:break-all}
+#qr{display:none;margin:14px auto 6px;border-radius:8px}
+#wclave{display:none;font-size:15px;color:#5E5E66}
+#wclave b{color:#16161A;font-weight:600}
+#verqr{margin-top:16px;font-size:16px;font-weight:600;color:#fff;border-radius:18px;padding:10px 20px}
+#enCasa{font-size:19px;font-weight:600;margin-bottom:10px}
+body.noche #invitados{background:#1C1C1E}
+body.noche #wclave b{color:#F2F2F5}
+@media (orientation:portrait){#displista{margin-right:0}#invitados{position:static;width:auto;margin-top:14px}}
 </style></head>
 <body>
 
@@ -231,6 +301,7 @@ body.noche #capaDisp .d{border-color:#2C2C2E}
   <div id="cverso" class="card"><div id="verso"></div><div id="cita" class="ac"></div></div>
   <div id="tareas" class="card">
     <h2>Hoy<span id="faltan"></span></h2>
+    <div id="atajos"><button id="abrirTempo" class="ac">Temporizador</button><button id="abrirAsp" class="ac">Aspiradora</button></div>
     <div class="lista" id="lista"></div>
     <button id="agregar" class="ac">+ Agregar tarea</button>
     <div id="nueva"><input id="nuevatxt" type="text" maxlength="120" placeholder="¿Qué hay que hacer?"><button id="guardar" class="acb">Guardar</button><button id="cancelar">Cancelar</button></div>
@@ -245,10 +316,27 @@ body.noche #capaDisp .d{border-color:#2C2C2E}
 <div id="nuevaver">Hay una versión nueva del panel<button id="actualizar">Actualizar</button><button id="luego">Más tarde</button></div>
 <div id="aviso"><span id="avisotxt"></span><button id="deshacer">Deshacer</button></div>
 
-<div id="capaDisp"><button class="cerrar acb" id="cerrarDisp">Cerrar</button><h2>En el Wi-Fi de la casa</h2><div class="sub" id="dispsub"></div><div id="displista"></div></div>
+<div id="capaDisp"><button class="cerrar acb" id="cerrarDisp">Cerrar</button><h2>En el Wi-Fi de la casa</h2><div class="sub" id="dispsub"></div><div id="enCasa"></div><div id="displista"></div>
+  <div id="invitados"><div class="tit">Wi-Fi para invitados</div><div class="red" id="wnombre"></div><canvas id="qr"></canvas><div id="wclave"></div><button id="verqr" class="acb">Mostrar el código</button></div></div>
+
+<div id="capaTempo" class="hoja"><button class="cerrar acb" id="cerrarTempo">Cerrar</button><h2>Temporizador</h2><div class="sub">Toca los minutos. Puedes tener hasta tres a la vez.</div>
+  <div id="minutos"><button data-m="3"><span class="n ac">3</span><span class="u">minutos</span></button><button data-m="5"><span class="n ac">5</span><span class="u">minutos</span></button><button data-m="10"><span class="n ac">10</span><span class="u">minutos</span></button><button data-m="15"><span class="n ac">15</span><span class="u">minutos</span></button></div>
+  <div id="activos"></div></div>
+
+<div id="capaAsp" class="hoja"><button class="cerrar acb" id="cerrarAsp">Cerrar</button>
+  <div class="lado"><canvas id="robot"></canvas><div id="aspBat">—</div><div id="aspCarga"></div></div>
+  <div class="mando"><h2>Aspiradora</h2><div class="sub" id="aspEstado">Preguntando…</div><div id="aspFalla"></div>
+    <button id="aspPrincipal" class="acb" data-o="limpiar">Limpiar toda la casa</button>
+    <div class="fila"><button data-o="bordes">Solo los bordes</button><button data-o="punto">Un punto</button></div>
+    <div class="fila"><button data-o="base">Volver a la base</button><button data-o="encontrar">Encontrarla</button></div>
+    <div id="aspPie"></div></div></div>
+
+<div id="tempos"></div>
+<div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
 <div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
 
+<script src="lib/qrcode.js"></script>
 <script>
 /* Panel de la casa. ES5 a propósito: corre en el WebView de Android 4.0. */
 var MIN_MARCO = 10, SEG_FOTO = 60, SEG_MARCO = 30;
@@ -356,14 +444,16 @@ window.camara=function(tipo,v){
     if(enMarco)salirMarco();
     return;}
   if(tipo=="mano"){ultimoToque=ahora;
-    if($("capaDisp").style.display=="block"){$("capaDisp").style.display="none";return;}
+    if(SONANDO){apagarTempo();return;}
+    if(hojaAbierta()){cerrarHojas();return;}
     if(enMarco&&$("marco").className=="reloj"){salirMarco();return;}
     seg=0;siguienteFoto(1);}
 };
 
 /* botón atrás de la tablet: cierra lo que esté abierto */
 window.atras=function(){
-  if($("capaDisp").style.display=="block"){$("capaDisp").style.display="none";return;}
+  if(SONANDO){apagarTempo();return;}
+  if(hojaAbierta()){cerrarHojas();return;}
   if($("nueva").style.display=="block"){cancelarNueva();return;}
   if(enMarco)salirMarco();};
 function cancelarNueva(){$("nuevatxt").value="";$("nuevatxt").blur();$("nueva").style.display="none";$("agregar").style.display="block";}
@@ -393,15 +483,114 @@ var DISP=null;
 function cargarDisp(){pedir("dispositivos",{},function(ok,d){
   if(!ok||!d||!d.lista){DISP=null;$("disp").innerHTML="";return;}
   if(ok&&d&&d.lista){DISP=d;
-  var cel=[];for(var i=0;i<d.lista.length;i++)if(/^Celular/.test(d.lista[i].nombre))cel.push(d.lista[i].nombre.replace("Celular de ",""));
-  $("disp").innerHTML="Wi-Fi: "+(cel.length?"celular de "+esc(cel.join(" y "))+", ":"")+d.total+" en total<u class=\"ac\">Ver</u>";}});}
+  var casa=d.enCasa||[];
+  $("disp").innerHTML=(casa.length?"En casa: "+esc(y(casa))+" · ":"")+d.total+" en el Wi-Fi<u class=\"ac\">Ver</u>";}});}
+function y(l){return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" y "+l[l.length-1];}
 function verDisp(){if(!DISP)return;var h="";
   for(var i=0;i<DISP.lista.length;i++){var x=DISP.lista[i];h+='<div class="d">'+esc(x.nombre)+(x.conocido?'':'<span>'+esc(x.ip)+'</span>')+'</div>';}
-  $("displista").innerHTML=h;var bat=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[];
+  $("displista").innerHTML=h;
+  var casa=DISP.enCasa||[];$("enCasa").innerHTML=casa.length?"En casa: "+esc(y(casa)):"";
+  var w=DISP.wifi||{};$("invitados").style.display=w.nombre&&w.clave?"block":"none";
+  $("wnombre").innerHTML=esc(w.nombre||"");$("qr").style.display="none";$("wclave").style.display="none";$("verqr").style.display="inline-block";
+  var bat=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[];
   $("dispsub").innerHTML="Versión del panel: "+esc(MI_VER[1])+". "+DISP.total+" conectados, revisado a las "+esc(DISP.hora)+"."+
     (bat.length==2?" Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", conectada.":", sin cargador."):"")+
     (CAM.ok===false?" Cámara: no disponible ("+esc(CAM.err)+").":CAM.ok?" Cámara: luz "+CAM.luz+(CAM.oscuro?", cuarto oscuro.":", cuarto con luz."):"");
   $("capaDisp").style.display="block";}
+
+/* ---------- wifi de invitados: código QR que el celular del invitado lee con la cámara */
+function wifiEsc(s){return String(s).replace(/([\\;,:"])/g,"\\$1");}
+function mostrarQR(){var w=DISP&&DISP.wifi;if(!w||!w.nombre||!w.clave)return;
+  var q=qrcode(0,"M");q.addData("WIFI:T:WPA;S:"+wifiEsc(w.nombre)+";P:"+wifiEsc(w.clave)+";;");q.make();
+  var n=q.getModuleCount(),cv=$("qr"),tam=196,dpr=window.devicePixelRatio||1,m=Math.max(1,Math.floor(tam*dpr/(n+8)));
+  cv.width=cv.height=m*(n+8);cv.style.width=cv.style.height=tam+"px";
+  var x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);x.fillStyle="#16161A";
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))x.fillRect((c+4)*m,(r+4)*m,m,m);
+  cv.style.display="block";$("wclave").innerHTML="Clave: <b>"+esc(w.clave)+"</b>";$("wclave").style.display="block";$("verqr").style.display="none";}
+
+/* ---------- hojas */
+var HOJAS=["capaDisp","capaTempo","capaAsp"];
+function cerrarHojas(){for(var i=0;i<HOJAS.length;i++)$(HOJAS[i]).style.display="none";cerrarAsp();}
+function hojaAbierta(){for(var i=0;i<HOJAS.length;i++)if($(HOJAS[i]).style.display=="block")return true;return false;}
+function parar(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();if(ev)ev.cancelBubble=true;}
+
+/* ---------- temporizadores: corren en la tablet, sin internet */
+var TEMPOS=[],SONANDO=null;try{TEMPOS=JSON.parse(localStorage.getItem("tempos")||"[]");}catch(e){}
+function guardarTempos(){try{localStorage.setItem("tempos",JSON.stringify(TEMPOS));}catch(e){}}
+function mmss(ms){var s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+dos(s%60);}
+function nuevoTempo(min){if(TEMPOS.length>=3)TEMPOS.shift();var ahora=+new Date();
+  TEMPOS.push({min:min,fin:ahora+min*60000,id:ahora});guardarTempos();renderTempos();}
+function renderTempos(){var ahora=+new Date(),p="",a="";
+  for(var i=0;i<TEMPOS.length;i++){var t=TEMPOS[i],r=t.fin-ahora;
+    p+='<span>'+mmss(r)+'<b>'+t.min+' min</b></span>';
+    a+='<div class="activo"><button data-id="'+t.id+'">Cancelar</button><span class="r ac">'+mmss(r)+'</span>de '+t.min+' minutos</div>';}
+  if($("tempos").innerHTML!=p)$("tempos").innerHTML=p;
+  if($("capaTempo").style.display=="block"&&$("activos").innerHTML!=a)$("activos").innerHTML=a;}
+function revisarTempos(){var ahora=+new Date(),quedan=[],fin=null;
+  for(var i=0;i<TEMPOS.length;i++)if(TEMPOS[i].fin<=ahora)fin=TEMPOS[i];else quedan.push(TEMPOS[i]);
+  if(fin){TEMPOS=quedan;guardarTempos();sonarTempo(fin);}
+  if(SONANDO){var t1=$("sonando").firstChild;t1.style.opacity=t1.style.opacity=="0.25"?"1":"0.25";
+    if(ahora>SONANDO.hasta){if(window.Panel&&Panel.alarma)Panel.alarma(false);}
+    else if(window.Panel&&Panel.alarmaSonando&&!Panel.alarmaSonando())Panel.alarma(true);}
+  if(TEMPOS.length||$("tempos").innerHTML)renderTempos();}
+function sonarTempo(t){if(enMarco)salirMarco();brillo(-1);
+  SONANDO={hasta:+new Date()+5*60000};$("sonandotxt").innerHTML="Pasaron "+t.min+" minutos";
+  $("sonando").style.display="block";if(window.Panel&&Panel.alarma)Panel.alarma(true);}
+function apagarTempo(){SONANDO=null;$("sonando").style.display="none";if(window.Panel&&Panel.alarma)Panel.alarma(false);ultimoToque=+new Date();}
+
+/* ---------- aspiradora: la tablet le habla directo por el wifi */
+var ASP={e:null,err:"",envio:"",fase:0,anim:null,cada:null};
+function abrirAsp(){cerrarHojas();$("capaAsp").style.display="block";medirRobot();renderAsp();aspPedir("estado");
+  ASP.anim=setInterval(function(){var e=ASP.e;if(e&&(e.codigo==2||e.codigo==6||e.carga==2)){ASP.fase+=0.06;dibujarRobot();}},70);
+  ASP.cada=setInterval(function(){if(!ASP.envio)aspPedir("estado");},5000);}
+function cerrarAsp(){clearInterval(ASP.anim);clearInterval(ASP.cada);ASP.anim=ASP.cada=null;$("capaAsp").style.display="none";}
+function aspPedir(orden){if(orden!="estado"){ASP.envio=orden;renderAsp();}
+  pedir("aspiradora",{orden:orden},function(ok,d){if(orden!="estado")ASP.envio="";
+    if(ok&&d&&d.estado){ASP.e=d;ASP.err="";}
+    else ASP.err=/configurar/.test(String(d))?"Falta configurar la aspiradora en la app.":"No responde. Puede estar dormida o lejos del Wi-Fi.";
+    renderAsp();});}
+function renderAsp(){var e=ASP.e,ocupada=e&&(e.codigo==2||e.codigo==6),pausa=e&&e.codigo==3;
+  var txt=ASP.err?ASP.err:!e?"Preguntando…":e.estado+(e.codigo==2||pausa?" · "+e.m2+" m² · "+e.minutos+" min":"");
+  $("aspEstado").innerHTML=esc(txt);
+  $("aspFalla").innerHTML=e&&e.falla?esc(e.falla):"";$("aspFalla").style.display=e&&e.falla&&!ASP.err?"block":"none";
+  var p=$("aspPrincipal");
+  if(ASP.err&&!e){p.setAttribute("data-o","estado");p.innerHTML="Reintentar";}
+  else if(e&&e.codigo==2){p.setAttribute("data-o","pausa");p.innerHTML="Pausar";}
+  else if(pausa){p.setAttribute("data-o","seguir");p.innerHTML="Seguir limpiando";}
+  else{p.setAttribute("data-o","limpiar");p.innerHTML="Limpiar toda la casa";}
+  var bs=$("capaAsp").getElementsByTagName("button");
+  for(var i=0;i<bs.length;i++){var o=bs[i].getAttribute("data-o");if(!o)continue;
+    bs[i].className=(bs[i].id=="aspPrincipal"?"acb":"")+(ASP.envio&&ASP.envio==o?" enviando":"");
+    if(ASP.envio==o)bs[i].innerHTML="Enviando…";
+    else if(o=="base")bs[i].innerHTML=e&&(e.codigo==5||e.codigo==7)?"Ya está en la base":"Volver a la base";}
+  $("aspBat").innerHTML=e?e.bateria+"<small>%</small>":"—";
+  $("aspCarga").innerHTML=e?(e.carga==2?"Cargando":e.carga==3?"Batería llena":"Batería"):"";
+  $("aspPie").innerHTML=e?"Filtro "+e.filtro+" % · Cepillo lateral "+e.cepillo+" %"+(e.filtro<15||e.cepillo<15?" · toca cambiarlo pronto":""):"";
+  dibujarRobot();}
+function medirRobot(){var cv=$("robot"),alto=(window.innerHeight||533),ancho=(window.innerWidth||853);
+  var tam=Math.min(ancho>alto?alto-150:alto*0.36,ancho>alto?ancho*0.4:ancho*0.7),dpr=window.devicePixelRatio||1;
+  tam=Math.max(160,Math.floor(tam));cv.style.width=cv.style.height=tam+"px";cv.width=cv.height=Math.floor(tam*dpr);}
+/* el robot visto desde arriba: el aro es la batería; al limpiar gira y deja una estela */
+function dibujarRobot(){var cv=$("robot");if(!cv.getContext)return;var x=cv.getContext("2d"),W=cv.width,c=W/2,PI=Math.PI;
+  var e=ASP.e,noche=document.body.className.indexOf("noche")>=0,bat=e?e.bateria:0;
+  var col=!e?"#C7C7CE":e.codigo==4?"#E5336D":bat<20?"#E5336D":bat<50?"#F07B00":"#10A37F";
+  var ac=noche?"#FF6961":document.body.className.indexOf("atardecer")>=0?"#8E44D9":document.body.className.indexOf("tarde")>=0?"#F07B00":"#0A6CFF";
+  x.clearRect(0,0,W,W);var g=W*0.05,ra=c-g;
+  x.lineCap="round";x.lineWidth=g;x.strokeStyle=noche?"#2C2C2E":"#E4E4EA";x.beginPath();x.arc(c,c,ra,0,2*PI);x.stroke();
+  if(e&&bat>0){x.strokeStyle=col;x.beginPath();x.arc(c,c,ra,-PI/2,-PI/2+2*PI*Math.min(100,bat)/100);x.stroke();}
+  var R=c*0.58,limpiando=e&&e.codigo==2;
+  if(limpiando){for(var i=0;i<18;i++){var a=ASP.fase*2-i*0.13;x.globalAlpha=(18-i)/18*0.55;x.fillStyle=ac;
+    x.beginPath();x.arc(c+Math.cos(a)*(R+g*1.1),c+Math.sin(a)*(R+g*1.1),W*0.012,0,2*PI);x.fill();}x.globalAlpha=1;}
+  x.save();x.translate(c,c);x.rotate(limpiando||e&&e.codigo==6?ASP.fase*0.5:0);
+  x.save();x.shadowColor="rgba(0,0,0,"+(noche?".5":".16")+")";x.shadowBlur=W*0.06;x.shadowOffsetY=W*0.02;
+  x.fillStyle=noche?"#2C2C2E":"#FFFFFF";x.beginPath();x.arc(0,0,R,0,2*PI);x.fill();x.restore();
+  x.lineWidth=Math.max(1,W*0.004);x.strokeStyle=noche?"#3A3A3C":"#E4E4EA";x.beginPath();x.arc(0,0,R*0.8,0,2*PI);x.stroke();
+  x.lineWidth=W*0.022;x.strokeStyle=noche?"#48484A":"#D1D1D6";x.beginPath();x.arc(0,0,R*0.93,-PI*0.8,-PI*0.2);x.stroke();
+  x.fillStyle=noche?"#1C1C1E":"#F2F2F5";x.beginPath();x.arc(0,0,R*0.3,0,2*PI);x.fill();
+  var luz=e&&e.carga==2?0.55+0.45*Math.sin(ASP.fase*3):1;x.globalAlpha=luz;
+  x.fillStyle=e?(e.codigo==4?"#E5336D":limpiando?ac:col):"#C7C7CE";x.beginPath();x.arc(0,0,R*0.09,0,2*PI);x.fill();x.globalAlpha=1;
+  x.fillStyle=noche?"#48484A":"#C7C7CE";x.beginPath();x.arc(-R*0.5,-R*0.55,R*0.05,0,2*PI);x.arc(R*0.5,-R*0.55,R*0.05,0,2*PI);x.fill();
+  x.restore();}
 function cargar(){pedir("datos",{},function(ok,datos){if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
 function estado(ok,err){
   var e=$("estado");
@@ -429,9 +618,10 @@ function esNoche(){var h=new Date().getHours();return window.NOCHE||h>=21||h<6;}
 function brillo(v){if(window.Panel&&Panel.brillo)Panel.brillo(v);}
 /* protector: de día las fotos; de noche solo la hora con el brillo al mínimo */
 function entrarMarco(){
+  if(SONANDO)return;
   var noche=modoReloj();
   if(!noche&&!fotoActual)return;
-  enMarco=true;$("marco").className=noche?"reloj":"";
+  cerrarHojas();enMarco=true;$("marco").className=noche?"reloj":"";
   if(!noche){$("marcoimg").style.backgroundImage="url("+fotoActual+")";$("marcotit").innerHTML=$("pie").innerHTML;}
   $("marcofecha").innerHTML=$("fecha").innerHTML;
   $("marco").style.display="block";brillo(noche?0.05:0.4);}
@@ -453,7 +643,8 @@ function tic(){
   var cls=mom+(GRANDE?(mom?" ":"")+"grande":"");
   if(document.body.className!=cls)document.body.className=cls;
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
-  var escribiendo=$("nueva").style.display=="block";
+  revisarTempos();
+  var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block";
   if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
 }
 
@@ -468,6 +659,18 @@ tocar($("marco"),function(ev){
   if($("marco").className!="reloj"&&x>=0&&(x<w*0.3||x>w*0.7)){seg=0;siguienteFoto(x<w*0.3?-1:1);return;}
   salirMarco();});
 tocar($("disp"),verDisp);
+tocar($("invitados"),function(ev){parar(ev);mostrarQR();});
+tocar($("cerrarDisp"),function(ev){parar(ev);$("capaDisp").style.display="none";});
+tocar($("abrirTempo"),function(ev){parar(ev);cerrarHojas();$("capaTempo").style.display="block";$("activos").innerHTML="";renderTempos();});
+tocar($("cerrarTempo"),function(){$("capaTempo").style.display="none";});
+tocar($("minutos"),function(ev){var b=ev.target||ev.srcElement;while(b&&!b.getAttribute("data-m"))b=b.parentNode==document?null:b.parentNode;
+  if(b){nuevoTempo(+b.getAttribute("data-m"));$("capaTempo").style.display="none";}});
+tocar($("activos"),function(ev){var b=ev.target||ev.srcElement,id=b.getAttribute&&b.getAttribute("data-id");if(!id)return;
+  for(var i=0;i<TEMPOS.length;i++)if(String(TEMPOS[i].id)==id)TEMPOS.splice(i,1);guardarTempos();renderTempos();});
+tocar($("apagar"),apagarTempo);tocar($("sonando"),apagarTempo);
+tocar($("abrirAsp"),function(ev){parar(ev);abrirAsp();});
+tocar($("cerrarAsp"),cerrarAsp);
+tocar($("capaAsp"),function(ev){var b=ev.target||ev.srcElement,o=b.getAttribute&&b.getAttribute("data-o");if(o&&!ASP.envio)aspPedir(o);});
 tocar($("capaDisp"),function(){$("capaDisp").style.display="none";});
 tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});
 function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";
@@ -490,7 +693,7 @@ setInterval(function(){seg++;
   if(enMarco&&$("marco").className!="reloj"){if(seg%SEG_MARCO==0)siguienteFoto();}
   else if(seg%SEG_FOTO==0)siguienteFoto();
 },1000);
-setInterval(cargar,60*1000);
+setInterval(cargar,30*1000);   /* los avisos del reloj llegan en menos de medio minuto */
 
 /* ---------- datos de ejemplo para ver el diseño en el Mac (en la tablet no se usan) */
 function ejemplo(accion,params,fn){
@@ -505,7 +708,9 @@ function ejemplo(accion,params,fn){
     window.NOCHE=location.hash.indexOf("noche")>=0;GRANDE=location.hash.indexOf("grande")>=0;
     if(location.hash.indexOf("tarde")>=0)window.MOMENTO="tarde";if(location.hash.indexOf("atardecer")>=0)window.MOMENTO="atardecer";}
   if(accion=="foto")return fn(true,{url:window.FOTO_EJEMPLO||""});
-  if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false}]});
+  if(accion=="aspiradora"){var o=params.orden,c=o=="limpiar"||o=="bordes"||o=="punto"||o=="seguir"?2:o=="pausa"?3:o=="base"?6:window.ASP_EJ||5;window.ASP_EJ=c;
+    return setTimeout(function(){fn(true,{codigo:c,estado:["","Quieta","Limpiando","En pausa","Con un problema","Cargando","Volviendo a la base","Carga completa"][c],falla:"",modo:"zigzag",m2:14,minutos:21,bateria:72,carga:c==5?2:1,filtro:64,cepillo:80});},300);}
+  if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",enCasa:["Ana","Leo"],wifi:{nombre:"Casa de ejemplo",clave:"clave-de-ejemplo"},lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false}]});
   fn(true,window.EJEMPLO);
 }
 </script>

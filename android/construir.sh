@@ -4,6 +4,9 @@
 #   URL_SCRIPT=https://script.google.com/macros/s/.../exec   dirección del script de Google
 #   CLAVE=...                                                clave de la tablet (la da `configurar`)
 #   URL_AYUDANTE=http://192.168.1.50:8080/                   computador de la casa con server.py (opcional)
+#   WIFI_CLAVE=...                                           clave del Wi-Fi para el QR de invitados (opcional)
+#   MIIO_IP=... / MIIO_TOKEN=...                             aspiradora Xiaomi (opcional; si no, de ~/projects/aspiradora/.env)
+# Los nombres de los equipos del Wi-Fi salen de ../config.json (nombres_dispositivos, ocultar_dispositivos).
 # Uso: ./construir.sh            (APK final en ../data/panel.apk)
 #      ./construir.sh --prueba   (solo comprueba que compila, con datos de relleno)
 set -euo pipefail
@@ -11,12 +14,24 @@ cd "$(dirname "$0")"
 
 if [ "${1:-}" = "--prueba" ]; then
   URL_SCRIPT="https://script.google.com/macros/s/PRUEBA/exec"; CLAVE="prueba"; URL_AYUDANTE=""; SALIDA=build/prueba.apk
+  WIFI_CLAVE=""; MIIO_IP=""; MIIO_TOKEN=""; ASPIRADORA_ENV=/nada
 else
   # shellcheck disable=SC1091
   source ../google/despliegue.env
   SALIDA=../data/panel.apk
 fi
 URL_MAC="${URL_AYUDANTE:-http://127.0.0.1:8080/}"
+WIFI_CLAVE="${WIFI_CLAVE:-}"
+# aspiradora Xiaomi (opcional): IP y token del equipo, de projects/aspiradora/.env o de despliegue.env
+ASP_ENV="${ASPIRADORA_ENV:-$HOME/projects/aspiradora/.env}"
+if [ -z "${MIIO_IP:-}" ] && [ -f "$ASP_ENV" ]; then
+  MIIO_IP=$(grep '^MIIO_IP=' "$ASP_ENV" | cut -d= -f2- || true)
+  MIIO_TOKEN=$(grep '^MIIO_TOKEN=' "$ASP_ENV" | cut -d= -f2- || true)
+fi
+MIIO_IP="${MIIO_IP:-}"; MIIO_TOKEN="${MIIO_TOKEN:-}"
+# nombres de los equipos del Wi-Fi (config.json, fuera de git)
+NOMBRES=$(python3 -c 'import json,sys;c=json.load(open(sys.argv[1]));print(json.dumps(c.get("nombres_dispositivos",{}),ensure_ascii=False))' ../config.json 2>/dev/null || echo '{}')
+OCULTAR=$(python3 -c 'import json,sys;c=json.load(open(sys.argv[1]));print(json.dumps(c.get("ocultar_dispositivos",[]),ensure_ascii=False))' ../config.json 2>/dev/null || echo '[]')
 case "$URL_MAC" in */) ;; *) URL_MAC="$URL_MAC/";; esac
 
 SDK="$HOME/Library/Android/sdk"
@@ -47,6 +62,11 @@ final class BuildConfig {
     static final String URL_SCRIPT = "$(esc "$URL_SCRIPT")";
     static final String CLAVE = "$(esc "$CLAVE")";
     static final String URL_MAC = "$(esc "$URL_MAC")";
+    static final String WIFI_CLAVE = "$(esc "$WIFI_CLAVE")";
+    static final String MIIO_IP = "$(esc "$MIIO_IP")";
+    static final String MIIO_TOKEN = "$(esc "$MIIO_TOKEN")";
+    static final String NOMBRES = "$(esc "$NOMBRES")";
+    static final String OCULTAR = "$(esc "$OCULTAR")";
     static final int VERSION = $CODIGO;
     static final String VERSION_NOMBRE = "$(esc "$NOMBRE")";
 }

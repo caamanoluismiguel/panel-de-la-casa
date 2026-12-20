@@ -8,3 +8,4 @@ android/build/
 android/lib/
 __pycache__/
 .DS_Store
+*.idsig

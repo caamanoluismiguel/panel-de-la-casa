@@ -15,7 +15,11 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Versículo de la semana**: 53 citas centradas en Cristo; el texto de tu traducción favorita lo pegas en una hoja de Google.
 - **Cuenta regresiva** a fechas que importan ("5 días para Nochebuena").
 - **Clima**, dólar en pesos colombianos (TRM) y una acción de bolsa (opcionales).
-- **Quién está en el Wi‑Fi** de la casa (necesita el ayudante en un computador, ver abajo).
+- **Quién está en el Wi‑Fi** y **quién está en casa** (según los celulares conectados en los últimos 10 minutos). Lo revisa la propia tablet.
+- **Wi‑Fi para invitados**: un código QR en la lista del Wi‑Fi; el invitado lo escanea y queda conectado.
+- **Temporizadores** de 3, 5, 10 y 15 minutos, hasta tres a la vez; suenan fuerte hasta que alguien toque la pantalla.
+- **Aspiradora Xiaomi** (opcional): limpiar, bordes, punto, pausa, a la base y encontrarla, con su batería. La tablet le habla directo por el Wi‑Fi (protocolo miIO), sin nube.
+- **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó.
 - **Cuatro vistas**: horizontal o vertical (gira con la tablet) y "panel" o "foto grande".
 - **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
 - **Cámara como sensor** (sin guardar ni enviar imágenes): si se apaga la luz pasa al reloj de noche; si alguien pasa, sale del protector; pasar la mano cambia de foto.
@@ -91,6 +95,10 @@ python3 server.py                     # http://<ip-del-computador>:8080/instalar
 
 Conviene darle al computador una IP fija en el router (reserva DHCP) y ponerla en `URL_AYUDANTE` antes de construir la app.
 
+### El reloj (opcional)
+
+`reloj/construir.sh luis` crea `data/reloj-luis.apk` con la clave de esa persona (`CLAVE_RELOJ_LUIS` en `despliegue.env`; la muestra `configurar`). Para instalarla en un Galaxy Watch: en el reloj, **Ajustes → Opciones de desarrollador → Depuración inalámbrica → Vincular dispositivo nuevo**; luego en el computador `adb pair IP:PUERTO CÓDIGO`, `adb connect IP:PUERTO` y `adb install data/reloj-luis.apk`.
+
 ### 5. Instalar en la tablet
 
 1. En la tablet: **Configuración → Dispositivo → Permitir la instalación de aplicaciones de fuentes desconocidas** (en Fire OS se llama así; en otros Android está en Seguridad).
@@ -111,6 +119,10 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
 | Cambiar de vista | botón **Ampliar foto / Ver panel** en la esquina de la foto, o gira la tablet |
 | Ver el Wi‑Fi, la versión, la batería y la cámara | toca la línea del Wi‑Fi |
+| Darle el Wi‑Fi a un invitado | en la lista del Wi‑Fi, toca **Mostrar el código** |
+| Poner un temporizador | **Temporizador** (arriba de las tareas) y los minutos; **Apagar** cuando suene |
+| Manejar la aspiradora | **Aspiradora** (arriba de las tareas) |
+| Mandar un aviso desde el reloj | abre **Panel** en el reloj: **Dictar**, **Escribir** o una frase rápida |
 | Salir de cualquier cosa | el botón **atrás** de la tablet siempre cierra lo que esté abierto |
 
 ## Privacidad y seguridad
@@ -119,6 +131,7 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 - La tablet y cada persona usan claves largas al azar; el script las compara en tiempo constante. Las claves viven en `google/despliegue.env`, que **no** se sube al repositorio.
 - La cámara solo mide brillo y movimiento en la tablet: no guarda, no muestra y no envía imágenes, y se apaga cuando la app no está en pantalla.
 - La lista del Wi‑Fi muestra nombres de equipos; no la expongas fuera de tu red.
+- El QR de invitados muestra la clave del Wi‑Fi en la pantalla: mejor usar la red de invitados del router. La clave va en `WIFI_CLAVE` de `despliegue.env`, fuera del repositorio; el token de la aspiradora, igual.
 
 ## Soporte de pared
 
