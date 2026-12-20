@@ -49,14 +49,15 @@ button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padd
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #disp u{text-decoration:none;font-weight:600;margin-left:6px}
 
-/* nota de correo: tarjeta blanca sobre la foto */
-#nota{display:none;position:absolute;left:28px;right:21px;top:28px;background:#fff;border-radius:18px;padding:14px 16px}
-#nota .de{font-size:13px;font-weight:600}
-#nota .asunto{font-weight:700;font-size:19px;margin-top:3px;letter-spacing:-.2px}
-#nota .texto{font-size:16px;line-height:1.32;margin-top:3px;max-height:84px;overflow:hidden;color:#3A3A40}
-#nota .acciones{margin-top:10px;overflow:hidden}
-#nota .mas{float:left;color:#8A8A93;font-size:14px;padding-top:7px}
-#notalisto{float:right;font-size:15px;font-weight:600;color:#fff;border-radius:16px;padding:7px 16px}
+/* aviso (correo o reloj): franja de color arriba de toda la pantalla hasta que alguien toque Listo */
+#nota{display:none;position:absolute;left:14px;right:14px;top:14px;z-index:22;border-radius:22px;color:#fff;
+  padding:15px 170px 16px 24px;box-sizing:border-box;-webkit-box-sizing:border-box}
+#nota .de{font-size:14px;font-weight:600;opacity:.85}
+#nota .asunto{font-weight:700;font-size:26px;line-height:1.15;margin-top:3px;letter-spacing:-.4px;max-height:60px;overflow:hidden}
+#nota .texto{font-size:19px;line-height:1.3;margin-top:4px;max-height:50px;overflow:hidden}
+#nota .acciones{position:absolute;right:20px;top:50%;margin-top:-22px;text-align:right}
+#nota .mas{display:block;font-size:13px;font-weight:600;opacity:.8;margin-bottom:4px}
+#notalisto{font-size:18px;font-weight:700;background:#fff;border-radius:22px;padding:11px 26px}
 
 /* ---------- derecha: versículo, tareas, números */
 #dia{position:absolute;left:41%;right:0;top:0;bottom:0}
@@ -149,7 +150,6 @@ body.grande .col .e{font-size:11px}
   #cuenta{right:14px;bottom:auto;top:388px;height:56px}
   .cc{height:56px;padding:7px 13px}
   .cc .num{font-size:26px}
-  #nota{right:28px}
   #dia{left:0;top:52%}
   #cverso{left:14px;top:12px;height:88px;padding:12px 18px}
   #verso{font-size:20px;max-height:50px}
@@ -190,11 +190,12 @@ body.grande .col .e{font-size:11px}
 
 /* ---------- noche */
 body.noche{background:#000;color:#F2F2F5}
-body.noche .card,body.noche .cc,body.noche .col,body.noche #nota,body.noche #displista{background:#1C1C1E}
+body.noche .card,body.noche .cc,body.noche .col,body.noche #displista{background:#1C1C1E}
+body.noche #nota{background:#2C1A1A}
 body.noche #hora{color:#FF453A}
 body.noche.grande #hora{color:#fff}
 body.noche .acb{background:#FF453A} body.noche .ac{color:#FF6961}
-body.noche #fecha,body.noche .cc .lbl,body.noche .col .e,body.noche #disp,body.noche #nota .texto{color:#9C9CA4}
+body.noche #fecha,body.noche .cc .lbl,body.noche .col .e,body.noche #disp{color:#9C9CA4}
 body.noche .t{border-color:#2C2C2E} body.noche .t .c{border-color:#48484A}
 body.noche .t.hecha .txt{color:#636366}
 body.noche #lamina{background:#1C1C1E}
@@ -288,12 +289,6 @@ body.noche #wclave b{color:#F2F2F5}
   <div id="disp"></div>
   <div id="hora" class="ac">--:--</div>
   <div id="fecha"></div>
-  <div id="nota">
-    <div class="de ac" id="notade"></div>
-    <div class="asunto" id="notaasunto"></div>
-    <div class="texto" id="notatexto"></div>
-    <div class="acciones"><span class="mas" id="notamas"></span><button id="notalisto" class="acb">Listo</button></div>
-  </div>
 </div>
 
 <div id="dia">
@@ -331,6 +326,12 @@ body.noche #wclave b{color:#F2F2F5}
     <div class="fila"><button data-o="base">Volver a la base</button><button data-o="encontrar">Encontrarla</button></div>
     <div id="aspPie"></div></div></div>
 
+<div id="nota" class="acb">
+  <div class="de" id="notade"></div>
+  <div class="asunto" id="notaasunto"></div>
+  <div class="texto" id="notatexto"></div>
+  <div class="acciones"><span class="mas" id="notamas"></span><button id="notalisto" class="ac">Listo</button></div>
+</div>
 <div id="tempos"></div>
 <div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
@@ -417,10 +418,12 @@ function render(){
     /* mensaje nuevo: suena y vuelve de modo marco para que se vea */
     if(ultimoMsg!==null&&n.id!=ultimoMsg&&String(n.id).indexOf("tmp")!==0){if(window.Panel&&Panel.sonar)Panel.sonar();if(enMarco)salirMarco();}
     ultimoMsg=n.id;$("notade").innerHTML=esc(n.de)+", "+esc(n.fecha);
-    $("notaasunto").innerHTML=esc(n.asunto||"Mensaje");$("notatexto").innerHTML=esc(n.texto).replace(/\n/g,"<br>");
+    /* del reloj llega sin asunto: el texto va en grande */
+    $("notaasunto").innerHTML=esc(n.asunto||n.texto);$("notatexto").innerHTML=n.asunto?esc(n.texto).replace(/\n/g,"<br>"):"";
     $("notamas").innerHTML=ms.length>1?(ms.length-1)+" más":"";$("nota").style.display="block";$("nota").setAttribute("data-id",n.id);}
   else{$("nota").style.display="none";ultimoMsg="";}
   $("vista").style.display=ms.length?"none":"block";   /* el mensaje no debe quedar tapado */
+  $("tempos").style.top=ms.length?($("nota").offsetHeight+22)+"px":"12px";
 }
 
 var borrada=null,tBorrar=null;
