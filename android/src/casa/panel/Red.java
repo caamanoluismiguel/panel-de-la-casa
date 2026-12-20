@@ -35,6 +35,28 @@ final class Red {
     private static final Map<String, Long> VISTO = new HashMap<String, Long>();
     private static final long EN_CASA_MS = 10 * 60 * 1000;
 
+    /** Prefijo de 6 cifras → fabricante, de la lista de la IEEE que va dentro de la app. Se carga una vez. */
+    private static Map<String, String> FABRICANTES;
+
+    private static synchronized String fabricante(Context c, String mac) {
+        if (FABRICANTES == null) {
+            FABRICANTES = new HashMap<String, String>();
+            try {
+                BufferedReader r = new BufferedReader(new java.io.InputStreamReader(c.getAssets().open("fabricantes.txt"), "UTF-8"));
+                r.readLine();
+                int n = Integer.parseInt(r.readLine().trim());
+                String[] nombres = new String[n];
+                for (int i = 0; i < n; i++) nombres[i] = r.readLine();
+                String ln;
+                while ((ln = r.readLine()) != null)
+                    if (ln.length() > 6) FABRICANTES.put(ln.substring(0, 6), nombres[Integer.parseInt(ln.substring(6), 16)]);
+                r.close();
+            } catch (Exception e) { /* sin lista: no se muestra la marca */ }
+        }
+        String m = FABRICANTES.get(mac.replace(":", "").substring(0, 6).toUpperCase(Locale.US));
+        return m == null ? "" : m;
+    }
+
     static String ssid(Context c) {
         WifiInfo i = ((WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).getConnectionInfo();
         String s = i == null ? "" : i.getSSID();
@@ -102,13 +124,16 @@ final class Red {
             if (contiene(ocultar, nombre)) continue;
             boolean conocido = x.equals(propia) || mapa.has(host);
             JSONObject o = new JSONObject().put("nombre", nombre).put("ip", x).put("conocido", conocido);
+            if (!BuildConfig.MIIO_IP.isEmpty() && x.equals(BuildConfig.MIIO_IP)) o.put("aspiradora", true);
             String mac = macs.get(x);
             if (mac != null) {
                 long desde = vistos.getLong(mac, -1);
                 if (desde < 0) { desde = primeraVez ? 0 : ahora; ed.putLong(mac, desde); }
                 // segundo dígito 2, 6, A o E: dirección inventada por el equipo (celulares y relojes la cambian)
                 int b0 = Integer.parseInt(mac.substring(0, 2), 16);
-                o.put("mac", mac.toUpperCase(Locale.US)).put("privada", (b0 & 2) != 0)
+                boolean privada = (b0 & 2) != 0;
+                if (!privada) o.put("marca", fabricante(c, mac));
+                o.put("mac", mac.toUpperCase(Locale.US)).put("privada", privada)
                  .put("desde", desde == 0 ? "" : dia.format(new Date(desde)))
                  .put("nuevo", !conocido && desde > 0 && ahora - desde < 24 * 3600 * 1000L);
             }

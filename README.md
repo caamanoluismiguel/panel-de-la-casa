@@ -147,5 +147,6 @@ En [`soporte/`](soporte/) está un soporte imprimible en 3D que se atornilla a l
 
 - Código: [MIT](LICENSE).
 - Fuentes Instrument Sans e Instrument Serif: SIL Open Font License ([`android/assets/fuentes/`](android/assets/fuentes/)).
+- Lista de fabricantes por prefijo de dirección física: registro público MA-L de la IEEE ([standards-oui.ieee.org](https://standards-oui.ieee.org/oui/oui.csv)), con los nombres acortados, en [`android/assets/fabricantes.txt`](android/assets/fabricantes.txt).
 - Conscrypt (se descarga al construir): Apache 2.0.
 - Clima: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). TRM: [datos.gov.co](https://www.datos.gov.co).
