@@ -986,22 +986,29 @@ function dkimDelRemitente_(auth, correo) {
 // Lo que el programa de correo pone solo: "Enviado desde mi iPhone", "Sent from Mail for Windows", "Obtener Outlook para Android".
 // Se quita únicamente si la línea entera es eso: cada palabra tiene que ser de esta lista.
 const FIRMA_APARATO_ = 'iphone|ipad|ipod|mac|macbook|imac|apple|watch|ios|android|windows|samsung|galaxy|huawei|honor|xiaomi|redmi|poco|' +
-  'motorola|moto|oppo|vivo|realme|oneplus|pixel|google|nokia|lg|sony|xperia|zte|tcl|infinix|tecno|blackberry|kindle|' +
+  'motorola|moto|oppo|vivo|realme|oneplus|pixel|google|claro|movistar|tigo|wom|etb|nokia|lg|sony|xperia|zte|tcl|infinix|tecno|blackberry|kindle|' +
   'outlook|gmail|yahoo|hotmail|mail|correo|proton|spark|celular|m[oó]vil|tel[eé]fono|smartphone|tablet|dispositivo|computador|pc';
-const FIRMA_DETALLE_ = 'pro|max|mini|plus|ultra|air|note|lite|edge|fold|flip|neo|se|fe|phone|app|mobile|secure|email|electr[oó]nico|' +
+const FIRMA_DETALLE_ = 'mate|nova|smart|pro|max|mini|plus|ultra|air|note|lite|edge|fold|flip|neo|se|fe|phone|app|mobile|secure|email|electr[oó]nico|' +
   'para|for|de|on|con|with|via|[a-z]?\\d+[a-z]*\\+?|[a-z]';
 const FIRMA_ = new RegExp('^[\\s*_]*(?:' +
-  '(?:enviad[oa]|sent)\\s+(?:desde|con|from|with|via)\\s+(?:(?:mi|my|el|la|un|una|the)\\s+)?(?:' + FIRMA_APARATO_ + ')' +
+  '(?:enviad[oa]|mandad[oa]|sent)\\s+(?:desde|con|from|with|via)\\s+(?:(?:mi|my|el|la|un|una|the|\\S+[\'’]s)\\s+)?(?:' + FIRMA_APARATO_ + ')' +
     '(?:\\s+(?:' + FIRMA_APARATO_ + '|' + FIRMA_DETALLE_ + '))*' +
   '|(?:obtener|obt[eé]n|obtenga|descargar|descarga|get)\\s+outlook\\s+(?:para|for)\\s+(?:ios|android|windows|mac)' +
   ')[\\s*_.]*(?:<[^>]*>|\\(?https?:\\S+)?[\\s*_.]*$', 'i');
 
+// el nombre del dueño después del aparato ("iPhone de Ana"): solo con mayúscula; "celular de la oficina" se queda
+const FIRMA_DUENO_ = /\s+de\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?\s*$/;
+// "El lun, 21 dic 2026, Leo (<leo@example.com>)" y "escribió:" en otra línea: Gmail la parte si es larga. Tiene que traer el año.
+const CITA_PARTIDA_ = /^((?:El|On) [^\n]*\b20\d\d\b[^\n]*)\n((?:[^\n]+\n)?[^\n]*(?:escribió|wrote):[ \t]*)$/gm;
+
 /** Lo que escribió la persona: sin la respuesta citada, la firma ni los "[image: foto.jpg]" que Gmail pone por cada foto. */
 function textoCompleto_(m) {
   const lineas = [];
-  for (const ln of m.getPlainBody().replace(/\[(?:image|imagen|cid):[^\]]{0,300}\]/gi, '').split(/\r?\n/)) {
+  const cuerpo = m.getPlainBody().replace(/\r\n/g, '\n').replace(/\[(?:image|imagen|cid):[^\]]{0,300}\]/gi, '')
+    .replace(CITA_PARTIDA_, (x, a, b) => a + ' ' + b.replace(/\n/g, ' '));
+  for (const ln of cuerpo.split('\n')) {
     if (/^>/.test(ln) || /^(El|On) .+(escribió|wrote):/.test(ln) || ln.trim() === '--') break;
-    if (!FIRMA_.test(ln)) lineas.push(ln.trimEnd());
+    if (!FIRMA_.test(ln) && !FIRMA_.test(ln.replace(FIRMA_DUENO_, ''))) lineas.push(ln.trimEnd());
   }
   return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

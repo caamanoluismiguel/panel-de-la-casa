@@ -72,7 +72,11 @@ test('una fecha imposible no se guarda callada: queda a la vista en el panel', (
 // ---------------------------------------------------------------- firmas del correo
 const FIRMAS = ['Enviado desde mi iPhone', 'Sent from my iPhone', 'Enviado desde mi Samsung Galaxy S25+', 'Enviado desde mi celular',
   'Obtener Outlook para Android<https://aka.ms/xyz>', 'Obtener Outlook para iOS', 'Get Outlook for iOS', 'Enviado desde Outlook para Android',
-  'Enviado desde Yahoo Mail para iPhone', 'Sent from Mail for Windows', '[image: IMG_1.jpeg]', '[image: un nombre muy largo que Gmail parte\nen dos.jpeg]'];
+  'Enviado desde Yahoo Mail para iPhone', 'Sent from Mail for Windows', 'Enviado desde mi iPhone de Ana', "Sent from Ana's iPhone",
+  'Enviado desde mi HUAWEI Mate 20 lite', 'Enviado desde mi celular Claro', 'Mandado desde mi celular', 'Enviado desde mi Redmi Note 12 Pro 5G',
+  'El lun, 21 dic 2026 a la(s) 9:00 a.m., Leo Pérez (<leo@example.com>)\nescribió:\n> hola',
+  'On Mon, Dec 21, 2026 at 9:00 AM Leo Pérez\n<leo@example.com>\nwrote:\n\n> hola',
+  '[image: IMG_1.jpeg]', '[image: un nombre muy largo que Gmail parte\nen dos.jpeg]'];
 
 for (const firma of FIRMAS) test('no es una tarea ni un mensaje: ' + JSON.stringify(firma), () => {
   assert.deepEqual(textos(recibir(casa(), correo('Tarea Ana: comprar pan', '\n\n' + firma))), ['comprar pan']);
@@ -84,7 +88,9 @@ for (const firma of FIRMAS) test('no es una tarea ni un mensaje: ' + JSON.string
 
 test('el texto de verdad que menciona esas palabras se queda', () => {
   const lineas = ['Revisar el correo enviado desde mi iPhone', 'Enviado desde mi casa va el paquete', 'Buscar "Sent from my iPhone" en Gmail',
-    'Enviado desde mi celular el recibo de la luz', 'Obtener Outlook para la abuela', 'Get Outlook working'];
+    'Enviado desde mi celular el recibo de la luz', 'Obtener Outlook para la abuela', 'Get Outlook working',
+    'Enviado desde el colegio: recoger notas', 'Enviado desde mi celular de la oficina', 'Descargar Outlook para Windows en el PC', 'Pagar el celular Claro',
+    'El 3 de enero', 'lo que Ana escribió:', 'leer en voz alta'];
   assert.deepEqual(textos(recibir(casa(), correo('Tareas', lineas.join('\n')))), lineas);
   assert.deepEqual(textos(recibir(casa(), correo('Tareas', '[image: pan.jpg] comprar pan'))), ['comprar pan']);
 });
