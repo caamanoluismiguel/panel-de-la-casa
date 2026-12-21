@@ -242,7 +242,7 @@ La app se construye solo en la carpeta original del proyecto: otra copia crea su
 
 **Para devolver el script:** pega los dos archivos guardados en el editor y guarda (la revisión del correo usa ese código); luego, en **Gestionar implementaciones → Editar**, escoge la versión anterior. Las tareas, los mensajes y las fotos se quedan. Si ya tenías más de 20 fechas, la versión anterior corta la lista cuando agregues otra.
 
-**Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Vuelve al código anterior (`git checkout main`, o el commit que servía) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
+**Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Anota antes de publicar qué commit tiene instalado la tablet (`git rev-parse --short HEAD`). Vuelve a ese commit (`git checkout` y su número; `main` ya tiene la versión nueva) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
 
 ## Pruebas
 
