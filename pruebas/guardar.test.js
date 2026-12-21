@@ -242,3 +242,46 @@ test('la app guarda localStorage en el disco: lo pendiente resiste un reinicio d
   const carpeta = java.indexOf('setDatabasePath('), carga = java.indexOf('web.loadUrl("file:');
   assert.ok(carpeta > 0 && carpeta < carga);
 });
+
+test('Hecha: se tacha solo cuando el script confirma, lo dice y se puede deshacer', () => {
+  const e = equipo(); e.escribe('pan'); e.corre(2);
+  const id = e.p.tareas()[0].id, fila = () => e.p.lista();
+  assert.match(fila(), new RegExp('<button class="b he" data-a="tic:' + id + '">Ya la hice</button>'));
+  e.p.hacer('tic:' + id);
+  assert.match(fila(), /Guardando…/); assert.doesNotMatch(fila(), /class="t d/); assert.doesNotMatch(e.p.aviso(), /^Hecha/);
+  e.atiende();
+  assert.match(fila(), /class="t d/); assert.equal(e.p.aviso(), 'Hecha: pan');
+  assert.deepEqual(e.enScript(), ['pan ✓']);
+  e.corre(60);
+  assert.match(fila(), /class="t d/, 'sigue a la vista'); assert.match(fila(), />Deshacer</);
+  e.p.hacer('tic:' + id); e.atiende();
+  assert.deepEqual(e.enScript(), ['pan']); assert.equal(e.p.aviso(), 'Otra vez pendiente: pan'); assert.doesNotMatch(fila(), /class="t d/);
+});
+
+test('Hecha sin red: no se ve tachada, avisa y se guarda sola al volver', () => {
+  const e = equipo(); e.escribe('pan'); e.corre(2);
+  e.red = 'sin'; e.p.hacer('tic:' + e.p.tareas()[0].id); e.atiende();
+  assert.match(e.p.aviso(), /Todavía no quedó guardado: pan/ );
+  assert.doesNotMatch(e.p.lista(), /class="t d/); assert.match(e.p.lista(), /Por guardar|Guardando/);
+  e.red = 'bien'; e.corre(120);
+  assert.deepEqual(e.enScript(), ['pan ✓']); assert.match(e.p.lista(), /class="t d/);
+});
+
+test('la que marcó un reloj dice quién, en los dos diseños del inicio y en Tareas', () => {
+  const ts = [{ id: 'a1', texto: 'pan', para: 'Leo', hecha: true, por: 'Ana' }, { id: 'a2', texto: 'luz', para: 'Leo', hecha: true, por: 'Panel' }, { id: 'a3', texto: 'agua', para: 'Leo' }];
+  for (const guardado of [{}, { vistaH: 'true' }]) {
+    const p = panel('2026-12-22T10:00', { tareas: ts, guardado: guardado });
+    p.$('hoy').clientHeight = 500; p.g.pintar();
+    for (const h of [p.$('lista').innerHTML, p.lista()]) {
+      assert.match(h, /La marcó Ana/); assert.doesNotMatch(h, /La marcó Panel/);
+      assert.equal(h.match(/>Deshacer</g).length, 2); assert.match(h, /data-a="tic:a3">Ya la hice<\/button>/);
+    }
+  }
+});
+
+test('una tarea que ya borraron en otra parte no se anuncia como hecha', () => {
+  const e = equipo(); e.escribe('pan'); e.corre(2);
+  const id = e.p.tareas()[0].id;
+  e.pide('tarea_borrar', { id: id }); e.p.hacer('tic:' + id); e.atiende();
+  assert.match(e.p.aviso(), /ya no está en la lista: pan/);
+});

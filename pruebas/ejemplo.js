@@ -19,7 +19,7 @@
     cuentas: [{ nombre: 'Nochebuena', dias: 3 }, { nombre: 'Fin de año', dias: 10 }, { nombre: 'Cumpleaños de Sara', dias: 24 }],
     cielo: { linea: 'Gibosa creciente 93 % · Saturno al suroeste (alto) · Júpiter al este (bajo)', sol: 'Sale a las 6:01 a. m. y se pone a las 5:50 p. m.',
       eventos: [{ t: ahora + 6 * H, f: ahora + 8 * H, hora: '7:14 p. m.', dia: 'hoy', corto: 'Pasa la Estación Espacial', texto: 'Pasa la Estación Espacial, del noroeste al sureste, durante 5 minutos' }, { t: ahora + 50 * H, f: ahora + 60 * H, hora: '', dia: 'miércoles', corto: 'Luna llena', texto: 'Luna llena' }] },
-    tareas: [{ id: 'a1', texto: 'Llevar la flauta', para: 'Sara' }, { id: 'a2', texto: 'Comprar pan y leche', para: 'Ana' }, { id: 'a3', texto: 'Pagar el recibo de la luz', para: 'Ambos' }, { id: 'a4', texto: 'Regar las matas', para: 'Tomás', hecha: true },
+    tareas: [{ id: 'a1', texto: 'Llevar la flauta', para: 'Sara' }, { id: 'a2', texto: 'Comprar pan y leche', para: 'Ana' }, { id: 'a3', texto: 'Pagar el recibo de la luz', para: 'Ambos' }, { id: 'a4', texto: 'Regar las matas', para: 'Tomás', hecha: true, por: 'Ana' },
       { id: 'a5', texto: 'Sacar el reciclaje', para: 'Leo', desde: dia(1) }, { id: 'a6', texto: 'Cambiar el bombillo del corredor', para: 'Leo', desde: 'despues' }],
     sugeridas: [{ id: 's1', texto: 'Sacar la basura', para: 'Leo', razon: 'todos los lunes' }],
     mensajes: [{ id: 'm1', de: 'Leo', asunto: 'Llego tarde', texto: 'Hoy salgo a las 7. Empiecen a comer sin mí y me guardan un poco.', fecha: '10:32' }],

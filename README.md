@@ -142,7 +142,7 @@ Si el script no ofrece ninguna versión, la tablet la busca en el ayudante, como
 | Guardar un dibujo de los niños | correo con asunto `dibujo Ana: El perro volador` y la foto del dibujo adjunta |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
 | Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea, día/mes: `10/03 Cumpleaños de Ana`. Caben unas 80; si alguna no cabe o no existe (como `12/25`), el panel te lo dice en un mensaje y las que ya estaban se quedan |
-| Marcar, borrar o pasar a hoy | toca la tarea para marcarla; en **Tareas**, la **×** la borra (se puede deshacer) y **Para hoy** adelanta las de otro día |
+| Marcar, borrar o pasar a hoy | botón **Ya la hice** (o toca la tarea): queda tachada el resto del día, con quien la marcó desde su reloj, y **Deshacer** la devuelve; en **Tareas**, la **×** la borra (se puede deshacer) y **Para hoy** adelanta las de otro día |
 | Agregar una tarea sugerida | en **Tareas**, abajo: **Agregar**; la **×** la esconde por hoy |
 | Escribirle a alguien | **Mensajes → Escribir**: para quién, quién escribe y una frase o tu texto |
 | Ver fotos en grande | toca la foto, o entra a **Fotos** (Familia y Dibujos); **Anterior** y **Siguiente** pasan de foto |
