@@ -49,6 +49,11 @@ public class MainActivity extends Activity {
     private Aspiradora aspiradora;
     private android.media.Ringtone alarma;
     private Luz luz;
+    /** Todo lo que se le manda a la pantalla sale por aquí: mientras alguien escribe, espera (ver ColaPantalla). */
+    private final ColaPantalla cola = new ColaPantalla(new ColaPantalla.Salida() {
+        public void mandar(String js) { if (web != null) web.loadUrl("javascript:" + js); }
+    });
+    private final Runnable vencerCola = new Runnable() { public void run() { cola.enEspera(reloj()); } };
     // modo fiesta: un sonido corto de assets/sonidos, que nunca dura más de 30 s
     private android.media.MediaPlayer musica;
     private int volumenAntes = -1;
@@ -66,6 +71,7 @@ public class MainActivity extends Activity {
             long quieta = System.currentTimeMillis() - ultimoLatido;
             if (quieta > SIN_LATIDO_MS) {
                 ultimoLatido = System.currentTimeMillis();
+                cola.olvidar();
                 if (recargas++ < 1) web.reload();   // primero se recarga la página
                 else recreate();                   // si vuelve a quedarse quieta, se rehace todo
             }
@@ -91,7 +97,7 @@ public class MainActivity extends Activity {
             public void luz(final float lux) {
                 ui.post(new Runnable() {
                     public void run() {
-                        if (web != null) web.loadUrl("javascript:window.luzSensor&&luzSensor(" + Math.round(lux * 10) / 10f + ")");
+                        cola.ultimo("luz", "window.luzSensor&&luzSensor(" + Math.round(lux * 10) / 10f + ")", reloj());
                     }
                 });
             }
@@ -281,6 +287,19 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Se está escribiendo en la pantalla (al empezar y con cada tecla), o ya se terminó. */
+        @JavascriptInterface
+        public void escribiendo(final boolean si) {
+            ui.post(new Runnable() {
+                public void run() {
+                    if (!si) { terminarDeEscribir(); return; }
+                    cola.escribiendo(true, reloj());
+                    ui.removeCallbacks(vencerCola);
+                    ui.postDelayed(vencerCola, ColaPantalla.VENCE_MS + 100);
+                }
+            });
+        }
+
         /** La pantalla sigue viva. */
         @JavascriptInterface
         public void latido() {
@@ -359,12 +378,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Milisegundos desde que se prendió la tablet: no salta si cambia la hora. */
+    private static long reloj() { return android.os.SystemClock.elapsedRealtime(); }
+
+    private void terminarDeEscribir() {
+        ui.removeCallbacks(vencerCola);
+        cola.soltar();
+    }
+
     private void responder(final String cb, final boolean ok, final String txt) {
         ui.post(new Runnable() {
             public void run() {
-                if (web == null) return;   // la pantalla se está rehaciendo
-                web.loadUrl("javascript:__resp(" + JSONObject.quote(cb) + "," + ok + ","
-                        + JSONObject.quote(txt == null ? "" : txt) + ")");
+                cola.respuesta("__resp(" + JSONObject.quote(cb) + "," + ok + ","
+                        + JSONObject.quote(txt == null ? "" : txt) + ")", reloj());
             }
         });
     }
@@ -554,9 +580,10 @@ public class MainActivity extends Activity {
             public void camara(final String tipo, final String valor) {
                 ui.post(new Runnable() {
                     public void run() {
-                        if (web == null) return;
-                        web.loadUrl("javascript:window.camara&&camara(" + JSONObject.quote(tipo) + ","
-                                + JSONObject.quote(valor) + ")");
+                        // un gesto de la mano solo vale en el momento: después podría callar una alarma o cerrar otra cosa
+                        if ("mano".equals(tipo) && cola.enEspera(reloj())) return;
+                        cola.ultimo("camara " + tipo, "window.camara&&camara(" + JSONObject.quote(tipo) + ","
+                                + JSONObject.quote(valor) + ")", reloj());
                     }
                 });
             }
@@ -567,6 +594,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         alFrente = false;
+        terminarDeEscribir();
         ui.removeCallbacks(vigilante);
         if (camara != null) camara.cerrar();   // la cámara se suelta siempre que la app no está al frente
         if (luz != null) luz.cerrar();
@@ -594,6 +622,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         pararMusica();
+        cola.olvidar();
+        ui.removeCallbacks(vencerCola);
         ui.removeCallbacks(vigilante);
         hilos.shutdownNow();
         if (alarma != null) { try { alarma.stop(); } catch (Throwable t) { } alarma = null; }
@@ -634,6 +664,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        web.loadUrl("javascript:window.atras&&atras()");
+        terminarDeEscribir();
+        cola.respuesta("window.atras&&atras()", reloj());
     }
 }

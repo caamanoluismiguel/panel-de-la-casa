@@ -600,7 +600,11 @@ window.atras=function(){
   if(hojaAbierta()){cerrarHojas();return;}
   if($("nueva").style.display=="block"){cancelarNueva();return;}
   if(enMarco)salirMarco();};
-function cancelarNueva(){$("nuevatxt").value="";$("nuevatxt").blur();$("nueva").style.display="none";$("agregar").style.display="block";}
+/* en Android 4.0 cada dato que llega cierra el teclado: la app se los guarda mientras se escribe (ColaPantalla.java) */
+var CAMPOS=["nuevatxt","toquetxt"];
+function avisarEscribiendo(si){if(window.Panel&&Panel.escribiendo)Panel.escribiendo(si);}
+function terminarDeEscribir(){for(var i=0;i<CAMPOS.length;i++)$(CAMPOS[i]).blur();avisarEscribiendo(false);}
+function cancelarNueva(){$("nuevatxt").value="";terminarDeEscribir();$("nueva").style.display="none";$("agregar").style.display="block";}
 /* las sugeridas solo de 5 a.m. a 9 p.m.; un script viejo no las manda y no se muestra nada */
 function verSugeridas(){var h=local().getHours();return h>=5&&h<21;}
 var sugVisibles=null;
@@ -715,7 +719,7 @@ function mostrarQR(){var w=DISP&&DISP.wifi;if(!w||!w.nombre||!w.clave)return;
 
 /* ---------- hojas */
 var HOJAS=["capaDisp","capaTempo","capaAsp","capaToque"];
-function cerrarHojas(){for(var i=0;i<HOJAS.length;i++)$(HOJAS[i]).style.display="none";cerrarAsp();}
+function cerrarHojas(){if($("capaToque").style.display=="block")terminarDeEscribir();for(var i=0;i<HOJAS.length;i++)$(HOJAS[i]).style.display="none";cerrarAsp();}
 function hojaAbierta(){for(var i=0;i<HOJAS.length;i++)if($(HOJAS[i]).style.display=="block")return true;return false;}
 function parar(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();if(ev)ev.cancelBubble=true;}
 
@@ -806,7 +810,7 @@ function abrirToque(){cerrarHojas();var ps=(D&&D.personas)||[],h="";
   if(ps.length>2)h+='<button data-p="Ambos" class="quien dos'+(TOQUE_PARA=="Ambos"?' si':'')+'">A todos</button>';
   $("toquePara").innerHTML=h;$("toquetxt").value="";$("capaToque").style.display="block";}
 function mandarToque(texto){if(!texto||!TOQUE_PARA)return;var para=TOQUE_PARA;
-  $("capaToque").style.display="none";$("toquetxt").blur();avisar("Toque para "+(para=="Ambos"?"todos":para)+": le llega en unos minutos",true);
+  $("capaToque").style.display="none";terminarDeEscribir();avisar("Toque para "+(para=="Ambos"?"todos":para)+": le llega en unos minutos",true);
   setTimeout(ocultarAviso,5000);
   pedir("toque",{para:para,texto:texto},function(ok){if(!ok){avisar("No se pudo mandar el toque. Revisa el internet.",true);setTimeout(ocultarAviso,6000);}});}
 /* una sola consulta a la vez: sin internet cada una puede tardar más de un minuto y no se deben amontonar */
@@ -928,7 +932,7 @@ function latido(d){var ahora=+new Date();
   if(window.Panel&&Panel.latido&&ahora-ultimoLatido>15000){ultimoLatido=ahora;Panel.latido();}
   if(d.getHours()==3&&d.getMinutes()>=30&&window.Panel&&Panel.reiniciar){
     var hoy=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate(),ya="";try{ya=localStorage.getItem("reinicio")||"";}catch(e){}
-    var ocupado=SONANDO||TEMPOS.length||$("nueva").style.display=="block"||$("capaAsp").style.display=="block";
+    var ocupado=SONANDO||TEMPOS.length||$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
     if(ya!=hoy&&reinicioPedido!=hoy&&!ocupado){reinicioPedido=hoy;try{localStorage.setItem("reinicio",hoy);}catch(e){}Panel.reiniciar();}}}
 
 /* ---------- modo fiesta: cuando una fecha de la cuenta regresiva llega a su día.
@@ -1066,7 +1070,7 @@ tocar($("apagar"),apagarTempo);tocar($("sonando"),apagarTempo);
 tocar($("abrirAsp"),function(ev){parar(ev);abrirAsp();});
 tocar($("cerrarAsp"),cerrarAsp);
 tocar($("abrirToque"),function(ev){parar(ev);abrirToque();});
-tocar($("cerrarToque"),function(){$("capaToque").style.display="none";});
+tocar($("cerrarToque"),cerrarHojas);
 tocar($("toquePara"),function(ev){var b=ev.target||ev.srcElement,p=b.getAttribute&&b.getAttribute("data-p");if(!p)return;TOQUE_PARA=p;
   var bs=$("toquePara").getElementsByTagName("button");for(var i=0;i<bs.length;i++)bs[i].className=bs[i].className.replace(/ si/g,"")+(bs[i]==b?" si":"");});
 tocar($("toqueQue"),function(ev){var b=ev.target||ev.srcElement,t=b.getAttribute&&b.getAttribute("data-t");if(t)mandarToque(t);});
@@ -1084,7 +1088,7 @@ tocar($("buscarVer"),function(ev){parar(ev);buscarVersion();});
 tocar($("instalarVer"),function(ev){parar(ev);$("instalarVer").style.display="none";$("verEstado").innerHTML="Descargando… el Kindle te pedirá instalarla.";
   $("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
 tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});
-function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";
+function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";terminarDeEscribir();
   $("nueva").style.display="none";$("agregar").style.display="block";if(v)accion("tarea_nueva",{texto:v});}
 tocar($("guardar"),guardar);
 tocar($("cancelar"),cancelarNueva);
@@ -1092,6 +1096,9 @@ tocar($("deshacer"),deshacer);
 tocar($("actualizar"),function(){$("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
 tocar($("luego"),function(){avisoVerHasta=+new Date()+6*3600000;$("nuevaver").style.display="none";});
 $("nuevatxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)guardar();};
+(function(){var si=function(){if(this.offsetHeight)avisarEscribiendo(true);},   /* Enter guarda y esconde el campo: ese ya no cuenta */
+  no=function(){avisarEscribiendo(false);},cuando=["focus","click","keydown","keyup","input"];
+  for(var i=0;i<CAMPOS.length;i++){var c=$(CAMPOS[i]);for(var j=0;j<cuando.length;j++)c.addEventListener(cuando[j],si,false);c.addEventListener("blur",no,false);}})();
 document.addEventListener("touchstart",function(){if(!enMarco)ultimoToque=+new Date();},false);
 
 if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=JSON.parse(guardado);render();}catch(e){}}}
