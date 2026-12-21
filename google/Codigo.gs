@@ -875,27 +875,46 @@ function revisarCorreo() {
   EN_CANDADO_ = true;
   releer_();
   try {
-    const vistos = leer_('VISTOS', []);
-    // un correo que falla se vuelve a intentar en la siguiente vuelta, hasta 3 veces
-    const fallos = leer_('FALLOS', {}), fallosAntes = JSON.stringify(fallos);
     const yo = Session.getEffectiveUser().getEmail().toLowerCase();
     const hilos = GmailApp.search('to:' + alias + ' newer_than:7d', 0, 25);
-    hilos.reverse().forEach(h => h.getMessages().forEach(m => {
-      const id = m.getId();
-      if (vistos.indexOf(id) >= 0) return;
-      if ((m.getTo() + ',' + m.getCc()).toLowerCase().indexOf(alias) < 0) { vistos.push(id); return; }
-      try {
-        procesar_(m, yo);
+    const vistos = leer_('VISTOS', []);
+    // FALLOS cuenta los intentos de cada correo que no ha salido bien: a los 3 se deja
+    const fallos = leer_('FALLOS', {});
+    let pendiente = false;    // hay ids en `vistos` sin guardar
+    const guardarVistos = () => { escribir_('VISTOS', vistos.slice(-300)); pendiente = false; };
+    const dejar = id => { vistos.push(id); guardarVistos(); console.error('se deja el correo ' + id); };
+    hilos.reverse().forEach(h => {
+      let ms = [];
+      try { ms = h.getMessages(); } catch (e) { console.error('hilo: ' + e); }
+      ms.forEach(m => {
+        let id = '';
+        try { id = m.getId(); } catch (e) { console.error('correo sin id: ' + e); }
+        if (!id || vistos.indexOf(id) >= 0) return;
+        if (fallos[id] >= 3) { dejar(id); return; }   // la última vez se llevó por delante la ejecución entera
+        let intento = 0;
+        const anotarIntento = () => { intento = fallos[id] = (fallos[id] || 0) + 1; escribir_('FALLOS', fallos); };
+        try {
+          if ((m.getTo() + ',' + m.getCc()).toLowerCase().indexOf(alias) < 0) { vistos.push(id); pendiente = true; return; }
+          anotarIntento();    // antes de procesarlo: si Google corta aquí, el intento ya quedó contado
+          procesar_(m, yo);
+        } catch (e) {
+          if (!intento) anotarIntento();
+          console.error('correo ' + id + ' (intento ' + intento + '): ' + e);
+          if (intento >= 3) dejar(id);
+          return;
+        }
+        // se guarda correo por correo: si la ejecución se corta después, este no se repite
         vistos.push(id);
-        delete fallos[id];
-      } catch (e) {
-        fallos[id] = (fallos[id] || 0) + 1;
-        console.error('correo ' + id + ' (intento ' + fallos[id] + '): ' + e);
-        if (fallos[id] >= 3) { vistos.push(id); delete fallos[id]; console.error('se deja el correo ' + id); }
-      }
-    }));
-    escribir_('VISTOS', vistos.slice(-300));
-    if (JSON.stringify(fallos) !== fallosAntes) escribir_('FALLOS', fallos);
+        guardarVistos();
+      });
+    });
+    if (pendiente) guardarVistos();
+    const quedan = Object.keys(fallos).filter(id => vistos.indexOf(id) < 0);
+    if (quedan.length !== Object.keys(fallos).length) {
+      const f = {};
+      quedan.forEach(id => { f[id] = fallos[id]; });
+      escribir_('FALLOS', f);
+    }
   } finally {
     EN_CANDADO_ = false;
     lock.releaseLock();
