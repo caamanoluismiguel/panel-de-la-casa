@@ -751,34 +751,51 @@ function dibujosDe_(nino, anio) {
  */
 function armarLibrosDibujos() {
   const n = librosDibujos_(true);
-  console.log(n ? 'Libros armados: ' + n : 'No hay dibujos de este año en las carpetas de los niños.');
+  console.log(n ? 'Libros armados: ' + n : 'No hay dibujos para armar libros en las carpetas de los niños.');
 }
 
-/** Desde revisarCorreo: en diciembre, una vez al día como máximo, arma el libro que falte (uno por día). */
+/** Los años que tocan: en diciembre el de hoy; del 1 al 7 de enero, el que acaba de pasar. A mano, siempre también el de hoy. */
+function aniosLibro_(aMano) {
+  const hoy = hoy_(), anio = hoy.slice(0, 4), dia = hoy.slice(5), r = [];
+  if (dia <= '01-07') r.push(String(Number(anio) - 1));
+  if (aMano || dia >= '12-01') r.push(anio);
+  return r;
+}
+
+/** Desde revisarCorreo: cada libro se revisa una vez al día, y se arma o se rehace si cambió el número de dibujos. */
 function libroDelDia_() {
-  try {
-    const hoy = hoy_(), anio = hoy.slice(0, 4);
-    if (hoy.slice(5, 7) !== '12' || prop_('LIBROS_DIA', '') === hoy) return;
-    const hechos = leer_('LIBROS_DIBUJOS', {}), ids = leer_('DIBUJOS_CARPETAS', {});
-    if (!ninos_().some(n => ids[n] && !hechos[n + ' ' + anio])) return;
-    conCandado_(() => guardarProp_('LIBROS_DIA', hoy));   // si se pasa del tiempo, se intenta mañana, no cada 5 minutos
-    librosDibujos_(false);
-  } catch (e) { console.warn('libro de dibujos: ' + e); }
+  try { librosDibujos_(false); } catch (e) { console.warn('libro de dibujos: ' + e); }
+}
+
+/** LIBROS_DIBUJOS guarda por libro {id, n}: la presentación y con cuántos dibujos quedó. Antes era solo el id. */
+function libroGuardado_(k) {
+  const v = leer_('LIBROS_DIBUJOS', {})[k];
+  return typeof v === 'string' ? { id: v, n: -1 } : v || null;
+}
+function guardarLibro_(k, id, n) {
+  conCandado_(() => { const h = leer_('LIBROS_DIBUJOS', {}); h[k] = { id: id, n: n }; escribir_('LIBROS_DIBUJOS', h); });
 }
 
 function librosDibujos_(aMano) {
-  const anio = hoy_().slice(0, 4), ids = leer_('DIBUJOS_CARPETAS', {});
+  const dia = hoy_(), ids = leer_('DIBUJOS_CARPETAS', {});
   let armados = 0;
-  ninos_().forEach(n => {
-    const k = n + ' ' + anio, hecho = leer_('LIBROS_DIBUJOS', {})[k];
-    if (!ids[n] || (!aMano && (hecho || armados))) return;   // automático: uno por día, para no pasarse del tiempo
-    const carpeta = DriveApp.getFolderById(ids[n]);
-    const dibujos = muestra_(dibujosDeCarpeta_(carpeta, anio), MAX_LIBRO);
-    if (!dibujos.length) return;
-    const id = armarLibro_(n, anio, dibujos, carpeta, hecho);
-    conCandado_(() => { const h = leer_('LIBROS_DIBUJOS', {}); h[k] = id; escribir_('LIBROS_DIBUJOS', h); });
+  aniosLibro_(aMano).forEach(anio => ninos_().forEach(n => {
+    const k = n + ' ' + anio;
+    if (!ids[n]) return;
+    if (!aMano) {
+      if (armados) return;   // uno por ejecución, para no pasarse del tiempo; el siguiente, en 5 minutos
+      const rev = leer_('LIBROS_REVISADOS', {}), hoy = rev.dia === dia ? rev.libros : [];
+      if (hoy.indexOf(k) >= 0) return;
+      // se anota antes: si algo falla o se pasa del tiempo, se intenta mañana, no cada 5 minutos
+      conCandado_(() => escribir_('LIBROS_REVISADOS', { dia: dia, libros: hoy.concat([k]) }));
+    }
+    const carpeta = DriveApp.getFolderById(ids[n]), hecho = libroGuardado_(k);
+    const todos = dibujosDeCarpeta_(carpeta, anio);
+    if (!todos.length || (!aMano && hecho && hecho.n === todos.length)) return;
+    const id = armarLibro_(n, anio, muestra_(todos, MAX_LIBRO), carpeta, hecho && hecho.id);
+    guardarLibro_(k, id, todos.length);
     armados++;
-  });
+  }));
   return armados;
 }
 
@@ -796,16 +813,17 @@ function cajaTexto_(pagina, s, x, y, w, h, tam, cursiva) {
 function armarLibro_(nino, anio, dibujos, carpeta, idViejo) {
   const inicio = Date.now(), nombre = 'Dibujos de ' + nino + ' ' + anio;
   let pres = null;
-  if (idViejo) {   // a mano: se rehace la misma presentación (los dibujos no se tocan)
-    try {
-      if (!DriveApp.getFileById(idViejo).isTrashed()) {
-        pres = SlidesApp.openById(idViejo);
-        pres.getSlides().slice(1).forEach(s => s.remove());
-      }
-    } catch (e) { pres = null; }
+  if (idViejo) {   // se rehace la misma presentación (los dibujos no se tocan)
+    let esta = false;
+    try { esta = !DriveApp.getFileById(idViejo).isTrashed(); } catch (e) { /* la borraron: se crea otra */ }
+    if (esta) {      // si está pero hoy no se deja abrir, el error sale de aquí: se intenta mañana, sin crear una copia
+      pres = SlidesApp.openById(idViejo);
+      pres.getSlides().slice(1).forEach(s => s.remove());
+    }
   }
   if (!pres) {
     pres = SlidesApp.create(nombre);
+    guardarLibro_(nino + ' ' + anio, pres.getId(), -1);   // de una vez: si se corta, mañana se sigue con esta misma
     DriveApp.getFileById(pres.getId()).moveTo(carpeta);
   }
   const W = pres.getPageWidth(), H = pres.getPageHeight(), margen = 24, pie = 54;
