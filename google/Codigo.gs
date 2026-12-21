@@ -18,6 +18,7 @@
  *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
  *       ALTURA_M    altura de la casa en metros, para la Estación Espacial (por defecto 2600, Bogotá)
  *       NINOS       los niños, separados por coma (por ejemplo: Sara,Tomás): galería de dibujos, sus tareas y sus mensajes
+ *       APODOS      otros nombres de las mismas personas, "otro=el de PERSONAS o NINOS" (por ejemplo: Anita=Ana,Sara Lucía=Sara)
  *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
  *  3. Ejecutar `configurar` desde el editor y autorizar.
  */
@@ -386,14 +387,60 @@ function quienEs_(k) {
 
 /** La primera persona de PERSONAS que aparezca como palabra en el texto, o 'Ambos'. */
 function personaEn_(txt) {
-  const n = personas_().find(p => new RegExp('(^|[^\\wáéíóúñ])' + p + '($|[^\\wáéíóúñ])', 'i').test(txt || ''));
-  return n || 'Ambos';
+  const esta = p => new RegExp('(^|[^\\wáéíóúñ])' + p + '($|[^\\wáéíóúñ])', 'i').test(txt || '');
+  const n = personas_().find(esta);
+  if (n) return n;
+  const a = apodos_().find(x => persona_(x[1]) && esta(x[0]));
+  return a ? persona_(a[1]) : 'Ambos';
 }
 
 /** El nombre de PERSONAS tal como está escrito allá, o null. */
 function persona_(x) {
+  const busca = y => personas_().find(p => p.toLowerCase() === y);
   x = String(x || '').trim().toLowerCase();
-  return personas_().find(p => p.toLowerCase() === x) || null;
+  return busca(x) || busca(String(apodo_(x) || '').toLowerCase()) || null;
+}
+
+/** APODOS: [otro nombre, nombre de hoy]. Sirven para lo que llega por correo y para cambiar un nombre sin perder nada. */
+function apodos_() {
+  return prop_('APODOS', '').split(',').map(x => x.split('=').map(y => y.replace(/\s+/g, ' ').trim())).filter(x => x.length === 2 && x[0] && x[1]);
+}
+function apodo_(x) {
+  const k = sinTildes_(nfc_(String(x || '').replace(/\s+/g, ' ').trim()));
+  const a = apodos_().find(y => sinTildes_(nfc_(y[0])) === k);
+  return a ? a[1] : null;
+}
+
+/**
+ * Para cambiar cómo se llama alguien: poner APODOS (viejo=nuevo) y ejecutar esto desde el editor.
+ * Cambia el nombre en PERSONAS y NINOS y en todo lo guardado; las claves de los relojes y las carpetas siguen siendo las mismas.
+ */
+function aplicarApodos() {
+  const pares = apodos_(), nuevo = n => { const a = pares.find(x => x[0] === n); return a ? a[1] : n; };
+  const unicos = l => l.filter((x, i) => l.indexOf(x) === i);
+  const llaves = (o, f) => { const r = {}; Object.keys(o).forEach(k => { r[f(k)] = o[k]; }); return r; };
+  const campos = (l, cs) => l.map(x => { cs.forEach(c => { if (typeof x[c] === 'string') x[c] = nuevo(x[c]); }); return x; });
+  conCandado_(() => {
+    const todos = personas_().concat(ninos_()), quedan = todos.map(nuevo);
+    if (unicos(quedan).length !== unicos(todos).length) throw new Error('Dos personas quedarían con el mismo nombre. No se cambió nada.');
+    const cambios = {
+      TAREAS: v => campos(v, ['para', 'de', 'por']),
+      TAREAS_HIST: v => v.map(h => [h[0], nuevo(h[1]), h[2]]),
+      MENSAJES: v => campos(v, ['de']),
+      CHARLA: v => campos(v, ['de']).map(m => { m.para = m.para.map(nuevo); ['rec', 'ent'].forEach(k => { if (m[k]) m[k] = llaves(m[k], nuevo); }); return m; }),
+      TOQUES: v => { const r = llaves(v, nuevo); Object.keys(r).forEach(k => campos(r[k], ['de'])); return r; },
+      DIBUJOS: v => campos(v, ['nino']),
+      DIBUJOS_CARPETAS: v => llaves(v, nuevo),
+      LIBROS_DIBUJOS: v => llaves(v, k => nuevo(k.slice(0, -5)) + k.slice(-5)),   // "Sara 2026"
+      CLAVES: v => { Object.keys(v).forEach(k => { v[k] = nuevo(v[k]); }); return v; }
+    };
+    const listos = {};
+    Object.keys(cambios).forEach(k => { const v = leer_(k, null); if (v) listos[k] = JSON.stringify(cambios[k](v)); });
+    ['PERSONAS', 'NINOS'].forEach(k => { if (prop_(k, '')) listos[k] = (k === 'PERSONAS' ? personas_() : ninos_()).map(nuevo).join(','); });
+    PROPS.setProperties(listos);   // todo junto: o cambia todo o no cambia nada
+    releer_();
+  });
+  console.log('Papás: ' + personas_().join(', ') + '. Niños: ' + ninos_().join(', '));
 }
 function paraQuien_(x) { return persona_(x) || 'Ambos'; }
 /** Las tareas también pueden ser de un niño. */
@@ -1013,7 +1060,8 @@ const nfc_ = s => (String.prototype.normalize ? String(s).normalize('NFC') : Str
 /** El niño de NINOS con ese nombre (sin importar mayúsculas ni tildes), o null. */
 function ninoDe_(x) {
   const k = sinTildes_(nfc_(String(x || '').replace(/\s+/g, ' ').trim()));
-  return ninos_().find(n => sinTildes_(nfc_(n)) === k) || null;
+  const a = apodo_(x), k2 = a && sinTildes_(nfc_(a));
+  return ninos_().find(n => sinTildes_(nfc_(n)) === k) || (k2 && ninos_().find(n => sinTildes_(nfc_(n)) === k2)) || null;
 }
 
 /** "dibujo Ana: El perro volador", "Dibujo de Ana María Mi casa" → {nino, titulo}; si no es un niño de NINOS, null. */
@@ -1022,12 +1070,12 @@ function leerDibujo_(asunto) {
   if (!m) return null;
   const resto = nfc_(m[1].replace(/\s+/g, ' ').trim()), r = sinTildes_(resto);
   // el nombre más largo primero: "Ana María" antes que "Ana"
-  const ninos = ninos_().slice().sort((a, b) => b.length - a.length);
+  const ninos = ninos_().concat(apodos_().map(x => x[0]).filter(ninoDe_)).sort((a, b) => b.length - a.length);
   for (const n of ninos) {
     const k = sinTildes_(nfc_(n));
     if (r.indexOf(k) === 0 && (r.length === k.length || /[\s:,.;\-–—]/.test(r.charAt(k.length)))) {
       const titulo = resto.slice(k.length).replace(/^[\s:,.;\-–—]+/, '').trim().slice(0, 80);
-      return { nino: n, titulo: titulo || 'Sin título' };
+      return { nino: ninoDe_(n), titulo: titulo || 'Sin título' };
     }
   }
   return null;

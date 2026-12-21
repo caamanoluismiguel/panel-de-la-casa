@@ -76,6 +76,7 @@ graph LR
 | `HOJA_VERSOS` | id de la hoja | ver el paso 2 (opcional) |
 | `ALTURA_M` | `2600` | altura de la casa en metros, para la Estación Espacial (opcional, por defecto Bogotá) |
 | `NINOS` | `Sara,Tomás` | los niños: galería de dibujos, tareas y mensajes (opcional; ver [Galería de dibujos](#galería-de-dibujos) y [Mensajes de la casa](#mensajes-de-la-casa)). Un nombre que también esté en `PERSONAS` cuenta como papá |
+| `APODOS` | `Anita=Ana,Sara Lucía=Sara` | otros nombres de las mismas personas, para los correos (opcional). Para cambiarle el nombre a alguien: pon `viejo=nuevo` y ejecuta `aplicarApodos` desde el editor; tareas, dibujos, mensajes y relojes siguen. Cambia también `Celular de …` en `config.json` y reconstruye la app |
 
 4. Elige la función `configurar` y toca **Ejecutar**. Autoriza el acceso (Gmail, Drive y servicios externos). En el registro aparecen la **clave de la tablet** y una clave por persona: guárdalas.
    - Si tienes varias cuentas de Google abiertas y la ventana de permisos falla, hazlo en una ventana de incógnito con solo esa cuenta.

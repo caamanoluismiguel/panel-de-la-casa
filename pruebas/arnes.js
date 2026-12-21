@@ -9,7 +9,7 @@
  *   c.leer('TAREAS');
  */
 process.env.TZ = 'America/Bogota';
-const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 
 const GOOGLE = path.join(__dirname, '..', 'google');
 const leidos = {};
@@ -100,6 +100,7 @@ function casa(props, o) {
     Date: Fecha, console: { log: (...a) => c.registro.push(a.join(' ')), warn: (...a) => c.avisos.push(a.join(' ')), error: (...a) => c.avisos.push(a.join(' ')) },
     PropertiesService: { getScriptProperties: () => ({
       getProperties: () => Object.assign({}, c.props),
+      setProperties: o => Object.keys(o).forEach(k => { assert.ok(Buffer.byteLength(String(o[k])) <= 9216, k); c.props[k] = String(o[k]); }),
       setProperty: (k, v) => {
         v = String(v);
         if (Buffer.byteLength(v) > 9216) throw new Error('Argumento demasiado grande: ' + k);
