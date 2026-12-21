@@ -341,21 +341,17 @@ function doGet(e) {
         escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
       }); return json_(datos_());
       // toques: el panel o un reloj le deja uno a otra persona; su reloj los recoge cada ~10 minutos y vibra
-      case 'toque': {
-        let cupo = true;
-        conCandado_(() => {
-          const texto = String(p.texto || 'Te mando un abrazo').trim().slice(0, 80);
-          const ps = personas_();
-          let de = quien;
-          if (quien === 'Panel') de = ps.length === 2 && ps.indexOf(paraQuien_(p.para)) >= 0
-            ? ps.find(x => x !== paraQuien_(p.para)) : 'La casa';
-          const para = paraQuien_(p.para);
-          const ts = leer_('TOQUES', {});
-          cupo = dejarToque_(ts, para === 'Ambos' ? ps.filter(x => x !== de) : [para], de, texto);
-          if (cupo) escribir_('TOQUES', ts);
-        });
-        return json_(cupo ? { ok: true } : { error: 'lleno' });
-      }
+      case 'toque': conCandado_(() => {
+        const texto = String(p.texto || 'Te mando un abrazo').trim().slice(0, 80);
+        const ps = personas_();
+        let de = quien;
+        if (quien === 'Panel') de = ps.length === 2 && ps.indexOf(paraQuien_(p.para)) >= 0
+          ? ps.find(x => x !== paraQuien_(p.para)) : 'La casa';
+        const para = paraQuien_(p.para);
+        const ts = leer_('TOQUES', {});
+        dejarToque_(ts, para === 'Ambos' ? ps.filter(x => x !== de) : [para], de, texto);
+        escribir_('TOQUES', ts);
+      }); return json_({ ok: true });
       case 'toques': return json_({ toques: PIDE_.tablet ? [] : PIDE_.v2 ? toquesPendientes_() : toquesEntregar_() });
       case 'toques_recibidos': toquesRecibidos_(p.ids); return json_({ ok: true });
       case 'mensaje_borrar': conCandado_(() => {
@@ -534,8 +530,8 @@ function textoCharla_(x) {
 
 /**
  * Guarda un mensaje. Repetir el mismo id no lo guarda dos veces, aunque el primero ya haya salido de la lista.
- * Responde {ok: true, charla} o {ok: false, motivo: 'espera', hasta, texto} (texto: el mensaje que sigue sin respuesta)
- * o {ok: false, motivo: 'datos'}, también si no cabe sin botar uno que falta entregar.
+ * Responde {ok: true, charla} o {ok: false, motivo: 'espera', hasta, texto} (texto: el mensaje anterior que lo hace esperar),
+ * {ok: false, motivo: 'lleno'} si no cabe sin botar uno que falta entregar, o {ok: false, motivo: 'datos'}.
  */
 function charlaEnviar_(p) {
   const id = String(p.id || ''), texto = textoCharla_(p.texto);
@@ -558,6 +554,10 @@ function guardarCharla_(id, de, texto, p) {
   if (p.re) {
     const original = ms.find(m => m.id === String(p.re));
     if (!original || original.para.indexOf(de) < 0) return datos;
+    if (!persona_(de)) {   // un niño responde cada mensaje una vez; 30 minutos después de esa puede volver a hacerlo
+      const primera = ms.find(m => m.de === de && m.re === original.id);
+      if (primera && ahora - primera.t < ESPERA_NINO) return { ok: false, motivo: 'espera', hasta: primera.t + ESPERA_NINO, texto: primera.texto };
+    }
     nuevo.para = [original.de];   // siempre vuelve a quien lo mandó
     nuevo.re = original.id;
     if (!original.resp) original.resp = id;
@@ -577,7 +577,7 @@ function guardarCharla_(id, de, texto, p) {
   ms.push(nuevo);
   while (ms.length > MAX_CHARLA || !cabeCharla_(ms)) {
     const i = ms.findIndex(m => m !== nuevo && !m.para.some(x => sinEntregar_(m, x)));
-    if (i < 0) { console.warn('charla: no cabe otro mensaje sin botar uno que falta entregar'); return datos; }
+    if (i < 0) { console.warn('charla: no cabe otro mensaje sin botar uno que falta entregar'); return { ok: false, motivo: 'lleno' }; }
     salen.push(ms.splice(i, 1)[0]);
   }
   if (salen.length) recordarIds_('CHARLA_IDS', salen.map(m => m.id));   // antes de sacarlos: un reintento tardío no los repite
@@ -588,26 +588,31 @@ function guardarCharla_(id, de, texto, p) {
 // ------------------------------------------------------------------ entrega a los relojes
 // TOQUES guarda por persona los avisos que esperan a su reloj: {id, de, texto, t}. Los dejan la acción `toque`
 // (la app anterior, la batería y la fiesta de la tablet) y cieloToques_ (Cielo.gs), siempre con dejarToque_.
-const MAX_TOQUES = 20;
+// Los de la batería tienen su propio cupo: ningún otro aviso los saca, aunque el reloj pase días apagado.
+const MAX_TOQUES = 15, MAX_TOQUES_BATERIA = 5;
+/** Así los manda la tablet (panel.html, revisarBateria). Un reloj no puede firmar como "La casa". */
+function esBateria_(x) { return x.de === 'La casa' && /^Panel: la batería /.test(x.texto); }
 
 /**
- * Le deja el aviso a cada destino en `ts` (dentro del candado; quien llama lo escribe). Si no hay campo salen primero
- * los del cielo y los de más de 48 h; si ni así cabe, no cambia nada y devuelve false.
+ * Le deja el aviso a cada destino en `ts` (dentro del candado; quien llama lo escribe). Nunca se rechaza:
+ * si no hay campo salen los más viejos, y uno de batería solo sale para meter otro de batería.
  */
 function dejarToque_(ts, destinos, de, texto) {
-  const ahora = Date.now(), t = { id: nuevoId_(), de: de, texto: texto, t: ahora }, r = Object.assign({}, ts);
-  destinos.forEach(d => { r[d] = (r[d] || []).concat([t]); });
-  for (;;) {
-    const pasado = Object.keys(r).filter(d => r[d].length > MAX_TOQUES);
-    if (!pasado.length && cabe_(r)) break;
-    const sobra = x => x !== t && (x.de === 'Cielo' || ahora - x.t >= CHARLA_ENTREGA);
-    const d = (pasado.length ? pasado.slice(0, 1) : Object.keys(r)).find(k => r[k].some(sobra));
-    if (!d) { console.warn('toques: no cabe otro aviso'); return false; }
-    const i = r[d].findIndex(sobra);
-    r[d] = r[d].filter((x, j) => j !== i);
+  const t = { id: nuevoId_(), de: de, texto: texto, t: Date.now() }, bateria = esBateria_(t);
+  destinos.forEach(d => {
+    const l = (ts[d] || []).concat([t]), clase = l.filter(x => esBateria_(x) === bateria);
+    const salen = clase.slice(0, Math.max(0, clase.length - (bateria ? MAX_TOQUES_BATERIA : MAX_TOQUES)));
+    ts[d] = l.filter(x => salen.indexOf(x) < 0);
+  });
+  while (!cabe_(ts)) {   // textos muy largos: sale el más viejo de todos
+    let viejo = null, donde = '';
+    Object.keys(ts).forEach(d => ts[d].forEach(x => {
+      if (x !== t && (bateria || !esBateria_(x)) && (!viejo || (esBateria_(viejo) && !esBateria_(x)) ||
+          (esBateria_(viejo) === esBateria_(x) && x.t < viejo.t))) { viejo = x; donde = d; }
+    }));
+    if (!viejo) break;
+    ts[donde] = ts[donde].filter(x => x !== viejo);
   }
-  Object.assign(ts, r);
-  return true;
 }
 
 /** Los avisos guardados por la versión anterior no tienen id: se les calcula siempre el mismo. */

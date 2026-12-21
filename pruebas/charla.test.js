@@ -9,7 +9,7 @@ let n = 0;
 const otroId = () => 'mensaje-' + String(++n).padStart(4, '0');
 /** Envía un mensaje; b cambia o agrega parámetros. */
 const envia = (c, de, para, b, k) => c.pide('charla_enviar', Object.assign({ id: otroId(), de: de, para: para, texto: 'Hola' }, b), k);
-const DATOS = { ok: false, motivo: 'datos' };
+const DATOS = { ok: false, motivo: 'datos' }, LLENO = { ok: false, motivo: 'lleno' };
 const textos = r => r.toques.map(t => t.texto);
 
 test('datos: api 2, los niños y los mensajes', () => {
@@ -94,6 +94,24 @@ test('responder: marca el original, no espera y deja escribir otra vez', () => {
   assert.equal(envia(c, 'Sara', 'Leo').ok, true, 'ya le respondieron');
 });
 
+test('un niño responde una vez cada mensaje; a los 30 minutos exactos puede volver; un papá, sin límite', () => {
+  const c = nueva(), t0 = c.ahora;
+  envia(c, 'Sara', 'Ana', { id: 'pregunta-1' });
+  envia(c, '', '', { id: 'de-ana-01', re: 'pregunta-1' }, ANA);
+  assert.equal(envia(c, '', '', { id: 'de-ana-02', re: 'pregunta-1' }, ANA).ok, true, 'papá otra vez');
+  const uno = () => envia(c, 'Sara', '', { id: 'de-sara-1', re: 'de-ana-01', texto: 'Gracias' });
+  const otra = b => envia(c, 'Sara', '', Object.assign({ re: 'de-ana-01', texto: 'Más' }, b));
+  assert.equal(uno().ok, true);
+  c.ahora = t0 + 30 * MIN - 1;
+  const no = { ok: false, motivo: 'espera', hasta: t0 + 30 * MIN, texto: 'Gracias' };
+  assert.deepEqual(otra(), no); assert.deepEqual(otra({ igual: '1' }), no);
+  assert.equal(uno().ok, true, 'repetir el mismo id sigue siendo ok');
+  assert.equal(otra({ re: 'de-ana-02' }).ok, true, 'otro mensaje se responde aparte');
+  const cuantos = c.leer('CHARLA').length;
+  c.ahora = t0 + 30 * MIN;
+  assert.equal(otra().ok, true); assert.equal(c.leer('CHARLA').length, cuantos + 1);
+});
+
 test('solo responde quien recibió ese mensaje', () => {
   const c = nueva();
   envia(c, 'Sara', 'Ana', { id: 'pregunta-1' });
@@ -168,8 +186,8 @@ test('con el reloj apagado: se llena, se dice que no cupo y lo guardado sigue ah
     const id = ('x' + i + '-').padEnd(40, 'z'), r = envia(c, '', 'Leo', { id: id, texto: emoji, igual: '1' }, ANA);
     if (r.ok) bien.push(id); else no = r;
   }
-  assert.deepEqual(no, DATOS); assert.ok(bien.length > 15);
-  assert.deepEqual(envia(c, 'Sara', 'Ana'), DATOS, 'los de otra persona tampoco se botan');
+  assert.deepEqual(no, LLENO); assert.ok(bien.length > 15);
+  assert.deepEqual(envia(c, 'Sara', 'Ana'), LLENO, 'los de otra persona tampoco se botan');
   assert.deepEqual(c.pide('toques', { v: '2' }, LEO).toques.map(t => t.id), bien);
   assert.equal(c.pide('toques_recibidos', { ids: bien.join(',') }, LEO).ok, true, 'las confirmaciones siempre caben');
   assert.ok(Buffer.byteLength(c.props.CHARLA) < 9216);
@@ -182,7 +200,7 @@ test('con la lista a tope de mensajes para los dos, las confirmaciones de ambos 
     c.ahora += 30 * MIN;
     const id = ('y' + bien.length + '-').padEnd(40, 'z');
     r = envia(c, 'Sara', 'Ana,Leo', { id: id, texto: 'x'.repeat(80) });
-    if (r.ok) bien.push(id); else assert.deepEqual(r, DATOS);
+    if (r.ok) bien.push(id); else assert.deepEqual(r, LLENO);
   }
   assert.ok(bien.length > 25);
   for (const k of [ANA, LEO]) {
@@ -263,16 +281,36 @@ test('todos los que dejan avisos llegan a los dos relojes: cielo, batería, fies
   assert.equal(new Set(a.map(x => x.id)).size, a.length); assert.ok(a.every(x => x.id && x.charla === false));
 });
 
-test('toque: respuestas de siempre; con el reloj apagado salen los del cielo y los viejos, y si no cabe se dice', () => {
+const CALOR = 'Panel: la batería está a 46 °C, revísala', FALLA = 'Panel: la batería reporta que está dañada';
+
+test('toque: nunca se rechaza; con el reloj apagado quedan los más nuevos', () => {
   const c = nueva();
   assert.deepEqual(c.pide('toque', { para: 'Leo' }, ANA), { ok: true });
   assert.equal(c.leer('TOQUES').Leo[0].texto, 'Te mando un abrazo');
-  c.props.TOQUES = JSON.stringify({ Leo: [{ de: 'Ana', texto: 'primero', t: c.ahora }, { de: 'Cielo', texto: 'Estación', t: c.ahora }] });
-  for (let i = 0; i < 19; i++) assert.deepEqual(c.pide('toque', { para: 'Leo', texto: 'n' + i }, ANA), { ok: true });
-  assert.deepEqual(c.pide('toque', { para: 'Leo', texto: 'no cabe' }, ANA), { error: 'lleno' });
-  assert.deepEqual(c.leer('TOQUES').Leo.map(x => x.texto), ['primero'].concat(Array.from({ length: 19 }, (_, i) => 'n' + i)));
-  c.ahora += 48 * H;
-  assert.deepEqual(c.pide('toque', { para: 'Leo', texto: 'ya sí' }, ANA), { ok: true });
-  for (let i = 0; i < 40; i++) c.pide('toque', { para: 'Ambos', texto: '😀'.repeat(40) });
+  for (let i = 0; i < 30; i++) assert.deepEqual(c.pide('toque', { para: 'Leo', texto: 'n' + i }, ANA), { ok: true });
+  assert.deepEqual(textos(c.pide('toques', {}, LEO)), Array.from({ length: 15 }, (_, i) => 'n' + (i + 15)));
+});
+
+test('ningún otro aviso saca uno de batería, ni del cielo ni por tamaño; uno nuevo de batería siempre entra', () => {
+  const c = nueva({}, '2027-01-03T18:05'), toque = (texto, k, para) => assert.deepEqual(c.pide('toque', { para: para || 'Ambos', texto: texto }, k), { ok: true });
+  toque(CALOR); toque(FALLA);
+  for (let i = 0; i < 40; i++) { c.ahora += 1000; toque('😀'.repeat(40)); }
+  c.correr('cieloToques_()');
+  for (const k of ['Ana', 'Leo']) {
+    const l = c.leer('TOQUES')[k];
+    assert.deepEqual(l.slice(0, 2).map(x => x.texto), [CALOR, FALLA]); assert.ok(l.length > 5); assert.equal(l[l.length - 1].de, 'Cielo');
+  }
   assert.ok(Buffer.byteLength(c.props.TOQUES) < 8500);
+  for (let i = 0; i < 12; i++) { c.ahora += 6 * H; toque('Panel: la batería está a ' + (50 + i) + ' °C, revísala'); }
+  toque('hola');
+  const l = c.leer('TOQUES').Ana, b = l.filter(x => /batería/.test(x.texto)).map(x => x.texto.match(/\d+/)[0]);
+  assert.deepEqual(b, ['57', '58', '59', '60', '61']); assert.equal(l[l.length - 1].texto, 'hola');
+  assert.ok(Buffer.byteLength(c.props.TOQUES) < 8500);
+});
+
+test('un toque de una persona que imita el de batería no ocupa ese cupo', () => {
+  const c = nueva();
+  c.pide('toque', { para: 'Ambos', texto: CALOR });
+  for (let i = 0; i < 20; i++) c.pide('toque', { para: 'Leo', texto: CALOR }, ANA);
+  assert.equal(c.leer('TOQUES').Leo.filter(x => x.de === 'La casa').length, 1); assert.equal(c.leer('TOQUES').Leo.length, 16);
 });
