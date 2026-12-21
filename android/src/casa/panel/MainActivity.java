@@ -49,6 +49,10 @@ public class MainActivity extends Activity {
     private Aspiradora aspiradora;
     private android.media.Ringtone alarma;
     private Luz luz;
+    // modo fiesta: un sonido corto de assets/sonidos, que nunca dura más de 30 s
+    private android.media.MediaPlayer musica;
+    private int volumenAntes = -1;
+    private final Runnable cortarMusica = new Runnable() { public void run() { pararMusica(); } };
     private volatile boolean quiereCamara = true;   // la pantalla la apaga de noche si hay sensor de luz
     private boolean alFrente;
 
@@ -223,6 +227,38 @@ public class MainActivity extends Activity {
             int salud = i.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, 1);
             return Math.round(nivel * 100f / Math.max(1, escala)) + "," + (enchufe != 0 ? 1 : 0) + ","
                     + (temp == Integer.MIN_VALUE ? "-1" : String.valueOf(temp / 10f)) + "," + salud;
+        }
+
+        /** Modo fiesta: suena una vez un archivo de assets/sonidos ("" para callar). Se corta solo a los 30 s. */
+        @JavascriptInterface
+        public void musica(final String nombre) {
+            ui.post(new Runnable() {
+                public void run() {
+                    pararMusica();
+                    String n = nombre == null ? "" : nombre.replaceAll("[^a-z0-9._-]", "");
+                    if (n.isEmpty()) return;
+                    try {
+                        android.content.res.AssetFileDescriptor fd = getAssets().openFd("sonidos/" + n);
+                        android.media.MediaPlayer mp = new android.media.MediaPlayer();
+                        mp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
+                        mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+                        fd.close();
+                        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                        volumenAntes = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+                        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(volumenAntes, Math.round(max * 0.7f)), 0);
+                        mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                            public void onCompletion(android.media.MediaPlayer m) { pararMusica(); }
+                        });
+                        mp.prepare();
+                        mp.start();
+                        musica = mp;
+                        ui.postDelayed(cortarMusica, 30 * 1000);
+                    } catch (Throwable t) {
+                        pararMusica();   // sin sonido, la fiesta sigue en la pantalla
+                    }
+                }
+            });
         }
 
         /** ¿La tablet le da el sensor de luz a la app? Si no, la luz se mide con la cámara. */
@@ -534,11 +570,30 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(vigilante);
         if (camara != null) camara.cerrar();   // la cámara se suelta siempre que la app no está al frente
         if (luz != null) luz.cerrar();
+        pararMusica();
         super.onPause();
+    }
+
+    /** Para el sonido de la fiesta y deja el volumen como estaba. */
+    private void pararMusica() {
+        ui.removeCallbacks(cortarMusica);
+        if (musica != null) {
+            try { musica.stop(); } catch (Throwable t) { }
+            musica.release();
+            musica = null;
+        }
+        if (volumenAntes >= 0) {
+            try {
+                ((android.media.AudioManager) getSystemService(AUDIO_SERVICE))
+                        .setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volumenAntes, 0);
+            } catch (Throwable t) { }
+            volumenAntes = -1;
+        }
     }
 
     @Override
     protected void onDestroy() {
+        pararMusica();
         ui.removeCallbacks(vigilante);
         hilos.shutdownNow();
         if (alarma != null) { try { alarma.stop(); } catch (Throwable t) { } alarma = null; }

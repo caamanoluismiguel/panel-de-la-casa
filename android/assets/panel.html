@@ -223,6 +223,15 @@ body.grande .col .e{font-size:11px}
 #nuevoVer{float:right;font-size:15px;font-weight:700;color:#fff;background:#FF453A;border-radius:15px;padding:0 14px;line-height:30px;margin-left:8px}
 #nuevoListo{float:right;font-size:15px;font-weight:600;color:#AEAEB2;line-height:30px}
 @media (orientation:portrait){#nuevoWifi{width:380px;margin-left:-190px}}
+#fiesta{display:none;position:absolute;left:0;top:0;right:0;bottom:0;z-index:40;background:#0B0B14;color:#fff;text-align:center;overflow:hidden}
+#fiestaImg{display:none;position:absolute;left:0;top:0;right:0;bottom:46px;background-color:#0B0B14;background-repeat:no-repeat;background-position:center;
+  -webkit-background-size:contain;background-size:contain;-webkit-transition:opacity .6s;transition:opacity .6s}
+#confeti{position:absolute;left:0;top:0}
+#fiestaNum{position:absolute;left:0;right:0;top:50%;margin-top:-165px;font-family:"Serif",serif;font-size:300px;line-height:330px}
+#fiestaTit{position:absolute;left:0;right:0;top:50%;margin-top:-70px;padding:0 24px;font-family:"Serif",serif;font-size:76px;line-height:84px}
+#fiestaSub{position:absolute;left:0;right:0;top:50%;margin-top:30px;font-size:22px;font-weight:600;opacity:.8}
+#fiestaPie{position:absolute;left:0;right:0;bottom:12px;font-size:17px;opacity:.75}
+@media (orientation:portrait){#fiestaTit{font-size:56px;line-height:64px}#fiestaNum{font-size:240px}}
 #bateriaAviso{display:none;position:absolute;left:50%;bottom:14px;width:470px;margin-left:-235px;z-index:32;
   background:#FF453A;color:#fff;border-radius:16px;padding:12px 16px;box-sizing:border-box;-webkit-box-sizing:border-box;font-size:15px;line-height:22px;font-weight:600}
 #bateriaListo{float:right;font-size:15px;font-weight:700;color:#fff;line-height:22px;margin-left:10px}
@@ -398,6 +407,7 @@ body.noche #wclave b{color:#F2F2F5}
 <div id="tempos"></div>
 <div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
+<div id="fiesta"><div id="fiestaImg"></div><canvas id="confeti"></canvas><div id="fiestaNum"></div><div id="fiestaTit"></div><div id="fiestaSub"></div><div id="fiestaPie"></div></div>
 <div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
 
 <script src="lib/qrcode.js"></script>
@@ -537,6 +547,7 @@ window.camara=function(tipo,v){
 
 /* botón atrás de la tablet: cierra lo que esté abierto */
 window.atras=function(){
+  if(FIESTA.activa){terminarFiesta();return;}
   if(SONANDO){apagarTempo();return;}
   if(hojaAbierta()){cerrarHojas();return;}
   if($("nueva").style.display=="block"){cancelarNueva();return;}
@@ -818,6 +829,88 @@ function latido(d){var ahora=+new Date();
     var ocupado=SONANDO||TEMPOS.length||$("nueva").style.display=="block"||$("capaAsp").style.display=="block";
     if(ya!=hoy&&reinicioPedido!=hoy&&!ocupado){reinicioPedido=hoy;try{localStorage.setItem("reinicio",hoy);}catch(e){}Panel.reiniciar();}}}
 
+/* ---------- modo fiesta: cuando una fecha de la cuenta regresiva llega a su día.
+   Fin de año (31/12): cuenta de 10 s antes de medianoche. Las demás: en la mañana, desde las 7, con la luz prendida.
+   El sonido dura como mucho 30 s y nunca se repite; si ningún celular de la familia está en el Wi-Fi, no suena.
+   Después pasan las fotos del año unos minutos y el panel vuelve solo a lo normal. */
+var FIESTA={activa:false,fase:"",hechas:{},cero:0,timers:[],fotos:[],i:0,o:null};
+var SEG_FIESTA_FOTOS=180;   /* cuánto pasan las fotos después del confeti */
+function fiestaHecha(k){if(FIESTA.hechas[k])return true;var ya={};try{ya=JSON.parse(localStorage.getItem("fiestas")||"{}");}catch(e){}return !!ya[k];}
+function marcarFiesta(k){FIESTA.hechas[k]=1;var ya={};try{ya=JSON.parse(localStorage.getItem("fiestas")||"{}");}catch(e){}
+  ya[k]=1;try{localStorage.setItem("fiestas",JSON.stringify(ya));}catch(e){}}
+function hayAlguienEnCasa(){return !!(DISP&&DISP.enCasa&&DISP.enCasa.length);}
+function tituloFiesta(nombre){var m=/^cumplea(ñ|n)os de (.+)$/i.exec(nombre||"");
+  return m?{tit:"¡Feliz cumpleaños, "+m[2]+"!",toque:"¡Hoy es el cumpleaños de "+m[2]+"!",nino:m[2]}:{tit:"¡Hoy es "+nombre+"!",toque:"¡Hoy es "+nombre+"!",nino:""};}
+function revisarFiesta(ahora){
+  if(FIESTA.activa||!D||!D.cuentas||!D.actualizado)return;
+  var base=local(new Date(D.actualizado)),cs=D.cuentas,t=ahora.getTime();
+  for(var i=0;i<cs.length;i++){var c=cs[i];if(c.dias==null||c.dias<0)continue;
+    var dia=new Date(base.getFullYear(),base.getMonth(),base.getDate()+c.dias);
+    var clave=dia.getFullYear()+"-"+(dia.getMonth()+1)+"-"+dia.getDate()+" "+c.nombre;
+    if(fiestaHecha(clave))continue;
+    if(dia.getMonth()==11&&dia.getDate()==31){
+      var inicio=new Date(dia.getFullYear(),11,31,23,59,50).getTime();
+      if(t>=inicio&&t<inicio+60000){marcarFiesta(clave);empezarFiesta({anio:dia.getFullYear()+1,msCero:inicio+10000-t});return;}}
+    else if(ahora.getFullYear()==dia.getFullYear()&&ahora.getMonth()==dia.getMonth()&&ahora.getDate()==dia.getDate()&&
+      ahora.getHours()>=7&&ahora.getHours()<21&&!modoReloj()){marcarFiesta(clave);empezarFiesta({nombre:c.nombre});return;}}}
+function fiestaTimer(fn,ms,repetir){var id=repetir?setInterval(fn,ms):setTimeout(fn,ms);FIESTA.timers.push(id);return id;}
+function empezarFiesta(o){
+  FIESTA.activa=true;FIESTA.o=o;ultimoToque=+new Date();
+  if(enMarco)salirMarco();cerrarHojas();
+  brilloPuesto=null;if(window.Panel&&Panel.brillo)Panel.brillo(0.9);
+  $("fiestaImg").style.display="none";$("fiestaTit").innerHTML="";$("fiestaSub").innerHTML="";$("fiestaPie").innerHTML="";$("fiestaNum").innerHTML="";
+  $("fiesta").style.display="block";
+  var suena=hayAlguienEnCasa()&&window.Panel&&Panel.musica;
+  if(o.anio){   /* fin de año: la cuenta con sonido de reloj, y la fanfarria al llegar a 0 */
+    FIESTA.fase="cuenta";FIESTA.cero=+new Date()+o.msCero;
+    if(suena)Panel.musica("cuenta.ogg");
+    var paso=function(){var falta=Math.ceil((FIESTA.cero-new Date())/1000);
+      if(falta>0){$("fiestaNum").innerHTML=String(Math.min(10,falta));return;}
+      $("fiestaNum").innerHTML="";celebrar("¡Feliz "+o.anio+"!","Que Dios bendiga este año en la casa",o.anio-1,"¡Feliz "+o.anio+"!");};
+    paso();var iv=fiestaTimer(function(){if(FIESTA.fase!="cuenta"){clearInterval(iv);return;}paso();},200,true);}
+  else{var t=tituloFiesta(o.nombre);
+    if(suena)Panel.musica("fanfarria.ogg");
+    celebrar(t.tit,"",local().getFullYear(),t.toque,t.nino);}}
+function celebrar(titulo,sub,anioFotos,toque,nino){
+  FIESTA.fase="confeti";
+  $("fiestaTit").innerHTML=esc(titulo);$("fiestaSub").innerHTML=esc(sub||"");
+  pedir("toque",{para:"Ambos",texto:toque},function(){});
+  confeti(25000);
+  fiestaTimer(function(){fotosDeFiesta(anioFotos,nino);},25000);}
+/* confeti en un canvas: pocos papelitos y 25 cuadros por segundo, para que la tablet vieja aguante */
+function confeti(ms){var cv=$("confeti"),x=cv.getContext&&cv.getContext("2d");if(!x)return;
+  var W=cv.width=window.innerWidth||1280,H=cv.height=window.innerHeight||800,ps=[],cols=["#FF453A","#FFD60A","#30D158","#0A84FF","#BF5AF2","#FF9F0A","#FFFFFF"];
+  for(var i=0;i<90;i++)ps.push({x:Math.random()*W,y:-Math.random()*H,v:2+Math.random()*4,a:Math.random()*6.28,g:0.05+Math.random()*0.1,w:6+Math.random()*8,c:cols[i%cols.length]});
+  var fin=+new Date()+ms;
+  var iv=fiestaTimer(function(){x.clearRect(0,0,W,H);
+    var seguir=+new Date()<fin;
+    for(var j=0;j<ps.length;j++){var p=ps[j];p.y+=p.v;p.a+=p.g;p.x+=Math.sin(p.a)*1.5;
+      if(p.y>H+20&&seguir){p.y=-20;p.x=Math.random()*W;}
+      x.fillStyle=p.c;x.fillRect(p.x,p.y,p.w,p.w*0.45+Math.abs(Math.sin(p.a))*p.w*0.5);}
+    if(!seguir){var quedan=0;for(var k=0;k<ps.length;k++)if(ps[k].y<H+20)quedan++;if(!quedan){clearInterval(iv);x.clearRect(0,0,W,H);}}},40,true);}
+/* fotos del año (y en un cumpleaños, primero los dibujos de ese niño si la galería existe) */
+function fotosDeFiesta(anio,nino){FIESTA.fase="fotos";
+  var lista=[],listo=0,poner=function(){if(++listo<2)return;
+    if(!lista.length){var fs=(D&&D.fotos)||[];for(var i=0;i<fs.length;i++)lista.push({id:fs[i].id,pie:fs[i].titulo||""});}
+    if(!lista.length){fiestaTimer(terminarFiesta,60000);return;}
+    FIESTA.fotos=lista;FIESTA.i=0;$("fiestaTit").innerHTML="";$("fiestaSub").innerHTML="";
+    mostrarFotoFiesta();fiestaTimer(mostrarFotoFiesta,6000,true);fiestaTimer(terminarFiesta,SEG_FIESTA_FOTOS*1000);};
+  if(nino)pedir("dibujos",{nino:nino,anio:anio},function(ok,d){if(ok&&d&&d.fotos)for(var i=0;i<d.fotos.length;i++)lista.unshift({id:d.fotos[d.fotos.length-1-i].id,pie:d.fotos[d.fotos.length-1-i].titulo||""});poner();});
+  else poner();
+  pedir("fotos_anio",{anio:anio},function(ok,d){if(ok&&d&&d.fotos)for(var i=0;i<d.fotos.length;i++)lista.push({id:d.fotos[i],pie:""});poner();});}
+function mostrarFotoFiesta(){if(!FIESTA.activa||!FIESTA.fotos.length)return;
+  var f=FIESTA.fotos[FIESTA.i%FIESTA.fotos.length];FIESTA.i++;
+  conFoto(f.id,function(url){if(!FIESTA.activa)return;var im=$("fiestaImg");im.style.display="block";im.style.backgroundImage="url("+url+")";
+    $("fiestaPie").innerHTML=esc(f.pie||"");});}
+function terminarFiesta(){
+  for(var i=0;i<FIESTA.timers.length;i++){clearTimeout(FIESTA.timers[i]);clearInterval(FIESTA.timers[i]);}
+  FIESTA.timers=[];FIESTA.activa=false;FIESTA.fase="";
+  if(window.Panel&&Panel.musica)Panel.musica("");
+  var cv=$("confeti"),cx=cv.getContext&&cv.getContext("2d");if(cx)cx.clearRect(0,0,cv.width,cv.height);
+  $("fiesta").style.display="none";$("fiestaImg").style.backgroundImage="";
+  brilloPuesto=null;brillo(-1);ultimoToque=+new Date();
+  if(modoReloj())entrarMarco();}
+
 /* ---------- reloj */
 function tic(){
   var d=local(),h=dos(d.getHours())+":"+dos(d.getMinutes());
@@ -838,7 +931,8 @@ function tic(){
   revisarTempos();
   revisarCamara();
   var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
-  if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
+  revisarFiesta(d);
+  if(!enMarco&&!escribiendo&&!FIESTA.activa&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
 }
 
 /* ---------- toques */
@@ -876,6 +970,7 @@ tocar($("displista"),function(ev){parar(ev);var b=ev.target||ev.srcElement;while
   if(b&&b!=$("displista"))b.className=/abierto/.test(b.className)?"eq":"eq abierto";});
 tocar($("nuevoVer"),function(ev){parar(ev);$("nuevoWifi").style.display="none";cerrarHojas();verDisp();});
 tocar($("nuevoListo"),function(ev){parar(ev);$("nuevoWifi").style.display="none";});
+tocar($("fiesta"),function(ev){parar(ev);terminarFiesta();});
 tocar($("bateriaListo"),function(ev){parar(ev);$("bateriaAviso").style.display="none";});
 tocar($("buscarVer"),function(ev){parar(ev);buscarVersion();});
 tocar($("instalarVer"),function(ev){parar(ev);$("instalarVer").style.display="none";$("verEstado").innerHTML="Descargando… el Kindle te pedirá instalarla.";

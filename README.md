@@ -24,6 +24,8 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
 - **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Si no lo da, la luz se mide con la cámara, como antes.
 - **Cámara como sensor** (sin guardar ni enviar imágenes): si alguien pasa, sale del protector; pasar la mano cambia de foto. Con sensor de luz, la cámara se apaga de noche y cuando el cuarto está oscuro.
+- **Modo fiesta**: cuando una fecha de la cuenta regresiva llega a su día, el panel hace fiesta en pantalla completa: confeti, un sonido corto y las fotos del año. En Fin de año (31/12) hay cuenta de 10 segundos antes de medianoche y "¡Feliz 2027!"; las demás fechas (por ejemplo `Cumpleaños de Ana`) se celebran en la mañana, desde las 7, en cuanto hay luz, con "¡Feliz cumpleaños, Ana!". El sonido dura como mucho 30 s y nunca se repite, y si ningún celular de la familia está en el Wi‑Fi no suena (solo la animación). A los relojes les llega un toque. Las fotos del año pasan unos 3 minutos y el panel vuelve solo a lo normal; un toque o el botón atrás la cierran antes.
+- **Fotos guardadas**: las fotos que salen del carrusel (más de 40) ya no van a la papelera: se mueven a la carpeta de Drive `Panel de la casa (fotos guardadas)`.
 - **Cuida la batería**: si pasa de 45 °C o Android la reporta dañada, aparece un aviso rojo en el panel y llega un toque a los relojes (máximo uno cada 6 horas).
 - **No se queda pegada**: solo redibuja cuando los datos cambian, abre las fotos ya reducidas a la medida de la pantalla (1280 × 800), se recarga sola si la pantalla deja de responder, se rehace entera a las 3:30 a. m. y vuelve a abrirse si la app se cae.
 - **Se actualiza sola**: cuando hay una versión nueva aparece un aviso con un botón "Actualizar".
@@ -120,6 +122,7 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Dejar un mensaje | manda un correo al alias; el asunto es el título |
 | Mandar fotos | correo con las fotos adjuntas; el asunto es el pie de foto |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
+| Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea: `22/02 Cumpleaños de Ana` |
 | Marcar o desmarcar | toca la tarea |
 | Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
 | Cambiar de vista | botón **Ampliar foto / Ver panel** en la esquina de la foto, o gira la tablet |

@@ -21,6 +21,8 @@
  */
 
 const CARPETA = 'Panel de la casa (fotos)';
+// las fotos que salen del carrusel (más de MAX_FOTOS) se guardan aquí, no se borran
+const CARPETA_GUARDADAS = 'Panel de la casa (fotos guardadas)';
 const ZONA = Session.getScriptTimeZone();
 const MAX_FOTOS = 40, MAX_MENSAJES = 8, MAX_TAREAS = 40;
 
@@ -211,6 +213,29 @@ function conCandado_(fn) {
 function nuevoId_() { return Utilities.getUuid().slice(0, 8); }
 function hoy_() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'); }
 
+function carpetaGuardadas_() {
+  const id = prop_('CARPETA_GUARDADAS_ID', '');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* la borraron: se crea otra */ } }
+  const c = DriveApp.createFolder(CARPETA_GUARDADAS);
+  guardarProp_('CARPETA_GUARDADAS_ID', c.getId());
+  return c;
+}
+
+/** Fotos de un año (las del carrusel y las guardadas), para el modo fiesta. Hasta `max`, al azar si hay más. */
+function fotosDelAnio_(anio, max) {
+  anio = Number(anio) || Number(Utilities.formatDate(new Date(), ZONA, 'yyyy'));
+  const ids = [];
+  [carpeta_(), carpetaGuardadas_()].forEach(c => {
+    const it = c.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (Number(Utilities.formatDate(f.getDateCreated(), ZONA, 'yyyy')) === anio && /^image\//.test(f.getMimeType())) ids.push(f.getId());
+    }
+  });
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+  return { anio: anio, fotos: ids.slice(0, max || 40) };
+}
+
 function carpeta_() {
   const id = prop_('CARPETA_ID', '');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* la borraron: se crea otra */ } }
@@ -228,6 +253,7 @@ function doGet(e) {
     switch (p.a) {
       case 'datos': return json_(datos_());
       case 'foto': return json_(foto_(p.id));
+      case 'fotos_anio': return json_(fotosDelAnio_(p.anio, 40));
       case 'tarea_nueva': return json_(cambiarTareas_(ts => {
         const t = String(p.texto || '').trim().slice(0, 120);
         if (t && ts.length < MAX_TAREAS) {
@@ -411,8 +437,19 @@ function accionBolsa_() {
 }
 
 // ------------------------------------------------------------------ fotos
+/** ¿La foto es del panel? Las del carrusel, o una guardada en las carpetas del panel. */
+function fotoDelPanel_(id) {
+  if (leer_('FOTOS', []).some(f => f.id === id)) return true;
+  try {
+    const dentro = [prop_('CARPETA_ID', ''), prop_('CARPETA_GUARDADAS_ID', '')].filter(Boolean);
+    const ps = DriveApp.getFileById(String(id)).getParents();
+    while (ps.hasNext()) if (dentro.indexOf(ps.next().getId()) >= 0) return true;
+  } catch (e) { }
+  return false;
+}
+
 function foto_(id) {
-  if (!leer_('FOTOS', []).some(f => f.id === id)) return { error: 'foto' };
+  if (!fotoDelPanel_(id)) return { error: 'foto' };
   const token = ScriptApp.getOAuthToken();
   // Drive genera una versión reducida; la tablet es vieja y no necesita el original
   try {
@@ -531,6 +568,19 @@ function procesar_(m, yo) {
   // "Tarea Ana", "tarea: leche", "Pendiente Leo: llamar"... con o sin dos puntos
   const mt = asunto.match(/^\s*(?:tareas?|pendientes?|to-?do)\b(.*)$/i);
 
+  // varias fechas de una vez: asunto "Cuentas" (o "Cumpleaños", "Fechas") y una por línea en el texto: "22/02 Cumpleaños de Ana"
+  if (/^\s*(cuentas?(\s+regresivas?)?|fechas|cumplea(ñ|n)os)\s*:?\s*$/i.test(asunto) && texto) {
+    const nuevas = texto.split('\n').map(x => leerFecha_(x.replace(/^[\s\-*•]+/, ''))).filter(Boolean);
+    if (nuevas.length) {
+      conCandado_(() => {
+        let fs = leer_('FECHAS', FECHAS_INICIALES);
+        nuevas.forEach(f => { fs = fs.filter(x => x.nombre.toLowerCase() !== f.nombre.toLowerCase()); fs.push(f); });
+        escribir_('FECHAS', fs.slice(-20));
+      });
+      return;
+    }
+  }
+
   const mc = asunto.match(/^\s*cuenta(?:\s+regresiva)?\s*:?\s*(.+)$/i);
   if (mc) {
     const f = leerFecha_(mc[1]);
@@ -551,7 +601,11 @@ function procesar_(m, yo) {
         const f = c.createFile(a.copyBlob().setName((asunto || 'foto') + ' ' + a.getName()));
         fotos.unshift({ id: f.getId(), titulo: mt ? '' : asunto.slice(0, 120) });
       });
-      fotos.slice(MAX_FOTOS).forEach(f => { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {} });
+      // las que salen del carrusel se guardan en otra carpeta (antes se iban a la papelera)
+      if (fotos.length > MAX_FOTOS) {
+        const guardadas = carpetaGuardadas_();
+        fotos.slice(MAX_FOTOS).forEach(f => { try { DriveApp.getFileById(f.id).moveTo(guardadas); } catch (e) {} });
+      }
       escribir_('FOTOS', fotos.slice(0, MAX_FOTOS));
     }
     if (mt) {
