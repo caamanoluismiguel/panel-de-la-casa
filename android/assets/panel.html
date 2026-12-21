@@ -82,6 +82,11 @@ button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padd
 .quien.p0{color:#0A6CFF}.quien.p1{color:#E5336D}.quien.p2{color:#AF52DE}.quien.p3{color:#F07B00}.quien.dos{color:#10A37F}
 .t .x{position:absolute;right:0;top:0;bottom:0;width:34px;font-size:22px;color:#C7C7CE;text-align:right}
 .vacia{color:#8A8A93;padding:8px 0}
+/* tareas que se aprenden: sugeridas en gris al final de la lista; "+" la agrega, "×" la esconde por hoy */
+.t.sug .txt{color:#8A8A93}
+.t.sug .mas{position:absolute;left:0;top:4px;width:24px;font-size:24px;line-height:24px;color:#8A8A93;text-align:center}
+.t.sug .por{font-size:13px;color:#A6A6AE;margin-left:4px}
+body.noche .t.sug .txt,body.noche .t.sug .mas{color:#636366}
 #agregar{font-size:16px;font-weight:600;padding:10px 0}
 #nueva{display:none;padding-top:8px}
 #nueva input{width:48%;font-family:"Sans",sans-serif;font-size:17px;padding:7px 12px;border:0;
@@ -458,9 +463,14 @@ function render(){
        (quien?' <span class="quien '+cq+'">'+esc(quien)+'</span>':'')+'<button class="x" data-id="'+esc(t.id)+'">×</button></div>';}
   var pend=0;for(var q=0;q<ts.length;q++)if(!ts[q].hecha)pend++;
   $("faltan").innerHTML=pend?(pend==1?"1 pendiente":pend+" pendientes"):"";
-  $("lista").innerHTML=h||'<div class="vacia">Nada pendiente. Agrega algo o mándalo por correo.</div>';
+  var sg=verSugeridas()?D.sugeridas||[]:[],hs="";
+  for(i=0;i<sg.length;i++)hs+='<div class="t sug" data-sug="'+esc(sg[i].id)+'"><span class="mas">+</span><span class="txt">¿'+esc(sg[i].texto)+'?</span>'+
+    (sg[i].razon?' <span class="por">('+esc(sg[i].razon)+')</span>':'')+'<button class="x" data-sug="'+esc(sg[i].id)+'">×</button></div>';
+  $("lista").innerHTML=(h||(hs?'':'<div class="vacia">Nada pendiente. Agrega algo o mándalo por correo.</div>'))+hs;
   var filas=$("lista").getElementsByTagName("div");
   for(i=0;i<filas.length;i++)(function(f){
+    if(f.getAttribute("data-sug"))return tocar(f,function(ev){var x=ev.target||ev.srcElement;
+      accion(x.className=="x"?"sugerida_descartar":"sugerida_aceptar",{id:f.getAttribute("data-sug")});});
     if(!f.getAttribute("data-id"))return;
     tocar(f,function(ev){var x=ev.target||ev.srcElement;
       if(x.className=="x")return accion("tarea_borrar",{id:x.getAttribute("data-id")});
@@ -562,9 +572,16 @@ window.atras=function(){
   if($("nueva").style.display=="block"){cancelarNueva();return;}
   if(enMarco)salirMarco();};
 function cancelarNueva(){$("nuevatxt").value="";$("nuevatxt").blur();$("nueva").style.display="none";$("agregar").style.display="block";}
+/* las sugeridas solo de 5 a.m. a 9 p.m.; un script viejo no las manda y no se muestra nada */
+function verSugeridas(){var h=local().getHours();return h>=5&&h<21;}
+var sugVisibles=null;
 function accion(nombre,params){
   /* se ve al instante; el servicio confirma después */
   var ts=D.tareas,i;
+  if(nombre=="sugerida_aceptar"||nombre=="sugerida_descartar"){var sg=D.sugeridas||[];
+    for(i=0;i<sg.length;i++)if(sg[i].id==params.id){
+      if(nombre=="sugerida_aceptar")ts.push({id:"tmp"+(+new Date()),texto:sg[i].texto,hecha:false,para:sg[i].para||"Ambos"});
+      sg.splice(i,1);break;}}
   if(nombre=="tarea_marcar")for(i=0;i<ts.length;i++)if(ts[i].id==params.id)ts[i].hecha=!ts[i].hecha;
   if(nombre=="tarea_borrar"&&!params.ya){
     for(i=0;i<ts.length;i++)if(ts[i].id==params.id){borrada={t:ts.splice(i,1)[0],i:i};break;}
@@ -951,6 +968,7 @@ function tic(){
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
   revisarCamara();
+  var vs=verSugeridas();if(sugVisibles!==null&&vs!==sugVisibles&&D&&D.sugeridas&&D.sugeridas.length)render();sugVisibles=vs;
   var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
   revisarFiesta(d);
   if(!enMarco&&!escribiendo&&!FIESTA.activa&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
@@ -1033,6 +1051,7 @@ function ejemplo(accion,params,fn){
     cielo:{linea:"Gibosa creciente 93 % · Saturno al suroeste (alto)",sol:"Amanece 5:58 a. m. · anochece 5:50 p. m.",
       eventos:[{texto:"Estación espacial: del noroeste al sureste, 5 min, sube a 64° · nubes 30 %",corto:"Estación espacial",dia:"lun 21 dic",hora:"6:38 p. m.",t:+new Date()+3600000,f:+new Date()+3900000}]},
     personas:["Ana","Leo"],tareas:[{id:"a",texto:"Comprar pan para la cena",hecha:false,para:"Ana"},{id:"b",texto:"Llamar a la abuela",hecha:true,para:"Leo"},{id:"c",texto:"Preparar la clase del domingo",hecha:false,para:"Ambos"}],
+    sugeridas:[{id:"s1",texto:"Sacar la basura",para:"Ambos",razon:"casi todos los martes"}],
     mensajes:location.hash.indexOf("nota")>=0?[{id:"m",de:"Ana",fecha:"14:02",asunto:"Llego tarde hoy",texto:"Empiecen a comer sin mí, voy saliendo de la reunión."}]:[],
     fotos:location.hash.indexOf("sinfotos")>=0?[]:[{id:"f1",titulo:"Navidad en familia"}]};
     window.NOCHE=location.hash.indexOf("noche")>=0;GRANDE=location.hash.indexOf("grande")>=0;

@@ -126,6 +126,7 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
 | Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea: `22/02 Cumpleaños de Ana` |
 | Marcar o desmarcar | toca la tarea |
+| Agregar una tarea sugerida | toca la fila gris (**+**); la **×** la esconde por hoy |
 | Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
 | Cambiar de vista | botón **Ampliar foto / Ver panel** en la esquina de la foto, o gira la tablet |
 | Ver el Wi‑Fi, la versión, la batería y la cámara | toca la línea del Wi‑Fi |
@@ -158,6 +159,15 @@ Lo calcula el script de Google con las coordenadas `LAT` y `LON` (por defecto Bo
 - Cada aviso una sola vez y como mucho 3 al día (primero eclipse, lluvia de estrellas y luna llena).
 
 No incluye **eclipses de Sol** (dependen mucho del lugar y piden otro cálculo), ni cometas, ni la Estación con SGP4 completo. Para revisar desde el editor de Apps Script: ejecuta `probarCielo` y mira el registro.
+
+### Tareas que se aprenden
+
+El panel recuerda qué tareas se agregan y qué día. Si una tarea se agregó el mismo día de la semana en al menos 3 de las últimas 5 semanas, ese día aparece en gris al final de la lista, por ejemplo **¿Sacar la basura? (casi todos los martes)**. Un toque la agrega para la persona a la que más se le asigna; la **×** la esconde hasta el día siguiente.
+
+- Se muestran como mucho 2 por día, de 5 a.m. a 9 p.m., y nunca si la tarea ya está en la lista (pendiente o hecha hoy) o ya se agregó hoy.
+- Aprende de las tareas agregadas en la tablet, desde el reloj o por correo. Necesita unas 3 semanas de uso para empezar a sugerir.
+- Qué se guarda: en la propiedad del script `TAREAS_HIST`, el texto de cada tarea, para quién era y la fecha; solo de las últimas 8 semanas (máximo 150, menos de 8,5 KB). Las sugerencias escondidas hoy van en `TAREAS_NO`. Todo queda en tu cuenta de Google; no se usa ninguna inteligencia artificial de afuera.
+- Para que olvide todo y aprenda de cero: en Apps Script, **Configuración del proyecto → Propiedades del script**, borra `TAREAS_HIST` (y `TAREAS_NO` si quieres).
 
 ## Privacidad y seguridad
 
