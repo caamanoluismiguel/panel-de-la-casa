@@ -43,6 +43,7 @@ const P = {
   'cielo': [, () => hacer('go:cielo')], 'cielo-noche': [, () => hacer('go:cielo'), NOCHE], 'fechas': [, () => hacer('go:fechas')], 'fechas-noche': [, () => hacer('go:fechas'), NOCHE], 'versiculo': [, () => hacer('go:versiculo')],
   'ajustes': [, () => hacer('go:ajustes')], 'ajustes-noche': [, () => hacer('go:ajustes'), NOCHE], 'ajustes-version': [() => { EJ.version = { codigo: 9, nombre: '2026-12-21 10:00' }; }, () => hacer('go:ajustes')],
   'ajustes-bajando': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'bajando', pct: 42, codigo: 9, nombre: '2026-12-21 10:00' }); }], 'ajustes-lista': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'lista', codigo: 9, nombre: '2026-12-21 10:00' }); }],
+  'ajustes-no-instalo': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'lista', codigo: 9, nombre: '2026-12-21 10:00', error: 'No se instaló. Puedes intentarlo otra vez.', pagina: true }); }],
   'ajustes-error': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'error', error: 'No hay espacio en la tablet: faltan 3 MB', pagina: true }); }],
   'franja-equipo': [], 'franja-version': [() => { EJ.version = { codigo: 9, nombre: '2026-12-21 10:00' }; }, () => { EQNUEVO = ''; pintar(); }],
   'franja-bateria': [, () => { BAT.mal = true; BAT.txt = 'La tablet está a 46,2 °C. Desconéctala y revisa que no esté abombada.'; pintar(); }],

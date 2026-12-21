@@ -440,6 +440,8 @@ public class MainActivity extends Activity {
                 return get(BuildConfig.URL_SCRIPT + "?" + q);
             } catch (Exception e) {
                 primero = "google: " + e.getMessage();
+                // un aviso al reloj no lleva id: si pudo haber salido, mandarlo por el otro camino lo repetiría
+                if ("toque".equals(accion) && !sinSalir(e)) throw new Exception(primero);
             }
         } else {
             primero = "tls: " + errorTls;
@@ -451,8 +453,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** ¿La falla fue antes de que el servicio recibiera algo? */
+    private static boolean sinSalir(Exception e) {
+        return e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
+                || e instanceof java.net.NoRouteToHostException || e instanceof javax.net.ssl.SSLHandshakeException;
+    }
+
     private String get(String direccion) throws Exception {
-        for (int saltos = 0; saltos < 5; saltos++) {
+        int[] saltos = {0};
+        try {
+            return traer(direccion, saltos);
+        } catch (Exception e) {
+            // Google ejecuta la orden y después manda a otra dirección por la respuesta: ahí ya había salido
+            if (saltos[0] > 0) throw new java.io.IOException("se perdió la respuesta: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    private String traer(String direccion, int[] saltos) throws Exception {
+        for (; saltos[0] < 5; saltos[0]++) {
             URL url = new URL(direccion);
             HttpURLConnection c = (HttpURLConnection) url.openConnection();
             if (c instanceof HttpsURLConnection) {
@@ -529,10 +548,23 @@ public class MainActivity extends Activity {
         android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(grande.getPath(), op);
         if (b == null) throw new Exception("no se pudo abrir la foto");
         dir.mkdirs();
-        FileOutputStream out = new FileOutputStream(f);
-        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out);
-        out.close();
-        b.recycle();
+        // primero en otro archivo: si se llena la tablet o se va la luz, no queda una miniatura a medias para siempre
+        File parte = File.createTempFile("mini", ".parte", dir);
+        boolean bien = false;
+        try {
+            FileOutputStream out = new FileOutputStream(parte);
+            try {
+                bien = b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out);
+                out.getFD().sync();
+            } finally {
+                out.close();
+            }
+            bien = bien && parte.renameTo(f);
+        } finally {
+            if (!bien) parte.delete();
+            b.recycle();
+        }
+        if (!bien) throw new Exception("no se pudo guardar la miniatura");
         limpiarFotos(dir, 200);
         return direccionDe(f);
     }

@@ -76,6 +76,7 @@ final class Actualizador {
         if (!prefs.getBoolean("act_abierto", false)) return;
         prefs.edit().remove("act_abierto").commit();
         fase = "nada";
+        pagina = !BuildConfig.URL_MAC.contains("127.0.0.1");
         listaSiHay();
         error = "lista".equals(fase) ? "No se instaló. Puedes intentarlo otra vez." : "No se instaló.";
         avisar();
@@ -108,7 +109,9 @@ final class Actualizador {
         String fallo = "";
         try {
             JSONObject o = new JSONObject(s.consultar("version", "{}"));
-            contesto = true;                    // un script viejo contesta {error:"accion"}: no ofrece versiones
+            // un script viejo contesta {error:"accion"}: no ofrece versiones. Otro error es una falla, no una respuesta
+            contesto = !o.has("error") || "accion".equals(o.optString("error"));
+            if (!contesto) fallo = "servicio: " + o.optString("error");
             if (!o.has("error") && o.optInt("codigo") > 0) v = o.put("via", "script");
         } catch (Exception e) {
             fallo = String.valueOf(e.getMessage());
@@ -140,6 +143,8 @@ final class Actualizador {
             if (cod <= BuildConfig.VERSION) { poner("nada", 0, "Ya tienes la última versión."); return; }
             synchronized (this) { codigo = cod; nombre = v.optString("nombre"); }
             File parte = new File(c.getFilesDir(), "nueva-" + cod + ".parte");
+            // la que estaba descargada se cambia por esta: una que no se deja instalar no puede frenar a las siguientes
+            prefs.edit().remove("act_codigo").remove("act_nombre").remove("act_abierto").commit();
             borrarViejos(parte.getName());
             if ("script".equals(via)) porElScript(v, cod, parte);
             else porElAyudante(v, parte);

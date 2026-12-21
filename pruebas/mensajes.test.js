@@ -235,7 +235,31 @@ test('Aspiradora.java no vuelve a mandar una orden que ya salió', () => {
   assert.match(j, /sin confirmar/); assert.match(j, /no salió/);
 });
 
+test('aspiradora: lo programado no arranca con una respuesta vieja, y siempre se dice que no arrancó', () => {
+  const p = conAsp(); p.hacer('mas:30'); p.hacer('go:inicio'); p.ahora += 30 * MIN; p.pasa(1);
+  p.ahora += 25 * MIN; p.contesta(uno(p, 'aspiradora'), true, ASP); assert.equal(ordenes(p).length, 0); assert.match(p.aviso(), /no arrancó: la aspiradora respondió tarde/);
+  const q = conAsp(); q.hacer('mas:30'); q.hacer('go:inicio'); q.ahora += 30 * MIN; q.pasa(1); const est = uno(q, 'aspiradora');
+  q.hacer('asp:encontrar'); q.contesta(est, true, ASP); assert.deepEqual(ordenes(q).map(x => x.b.orden), ['encontrar']); assert.match(q.aviso(), /no arrancó/);
+  const r = conAsp(); r.hacer('mas:30'); r.hacer('asp:limpiar'); r.ahora -= 60 * MIN; r.pasa(1); r.corre(90 * 60); assert.equal(ordenes(r).length, 0, 'la hora se devolvió');
+});
+test('un aviso sin id no se manda por los dos caminos, y las miniaturas se guardan enteras (MainActivity.java)', () => {
+  const j = fs.readFileSync(path.join(__dirname, '../android/src/casa/panel/MainActivity.java'), 'utf8');
+  assert.match(j, /"toque"\.equals\(accion\) && !sinSalir\(e\)/); assert.match(j, /parte\.renameTo\(f\)/);
+});
+
 // ---------------------------------------------------------------- versión
+test('una versión descargada que no se deja instalar no frena a la siguiente', () => {
+  let baja = 0;
+  const p = panel(HOY, { datos: FAMILIA, puente: { version: () => '3|20 dic', actualizar: () => baja++ } }); p.hacer('go:ajustes');
+  p.g.versionEstado({ fase: 'lista', codigo: 4, nombre: 'cuatro' }); assert.doesNotMatch(p.$('otrasc').innerHTML, /data-a="bajar"/);
+  p.g.versionEstado({ fase: 'lista', codigo: 4, nombre: 'cuatro', error: 'No se instaló.', pagina: true }); assert.match(p.$('otrasc').innerHTML, /Descargar otra vez[\s\S]*Abrir la página/);
+  p.g.versionEstado({ fase: 'lista', codigo: 4, nombre: 'cuatro' });
+  p.contesta(uno(p, 'version'), true, { codigo: 5, nombre: 'cinco' }); assert.match(p.$('otrasc').innerHTML, /cinco[\s\S]*Actualizar ahora/); p.hacer('bajar'); assert.equal(baja, 1);
+});
+test('datos con algo roto no dejan la pantalla muerta', () => {
+  const p = abre({ charla: [null, { id: 'x' }, msj('mensaje01', 'Ana', ['Sara'], 'hola', 1)], cuentas: [null], mensajes: [null], fotos: null, ninos: 'x' }, { tareas: [null, { id: 'a', texto: 'pan' }] });
+  p.corre(3); assert.match(p.pagina('mensajes'), /hola/); assert.match(p.pagina('tareas'), /pan/);
+});
 test('versión: avisa que hay una nueva, muestra el avance y no dice "Actualizado" hasta reiniciar en ella', () => {
   let baja = 0, instala = 0;
   const p = panel(HOY, { datos: FAMILIA, puente: { version: () => '3|20 dic', actualizar: () => baja++, instalar: () => instala++ } });

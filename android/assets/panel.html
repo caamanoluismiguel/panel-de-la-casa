@@ -979,10 +979,16 @@ function cargar(){var ahora=+new Date();
   if(cargando&&ahora-cargando<3*60000)return;
   cargando=ultimaCarga=ahora;var antes=cambios;
   pedir("datos",{},function(ok,datos){cargando=0;if(ok&&antes!=cambios)return cargar();if(ok&&datos&&!datos.error)ponerDatos(datos,false);estado(ok,datos);});}
+/* una lista con algo roto no puede dejar la pantalla muerta: eso se salta */
+function sanos(d){var ks=["personas","ninos","charla","tareas","sugeridas","mensajes","cuentas","fotos"],i,j,l,r;
+  for(i=0;i<ks.length;i++){l=d[ks[i]];if(l==null)continue;r=[];
+    if(l instanceof Array)for(j=0;j<l.length;j++)if(l[j]&&(ks[i]!="charla"||l[j].id&&l[j].para instanceof Array))r.push(l[j]);
+    d[ks[i]]=r;}
+  return d;}
 /* solo se redibuja cuando los datos cambian */
 var firmaDatos="";
 function ponerDatos(datos,siempre){
-  var firma="";try{firma=JSON.stringify(datos).replace(/"actualizado":"[^"]*",?/,"");}catch(e){}
+  sanos(datos);var firma="";try{firma=JSON.stringify(datos).replace(/"actualizado":"[^"]*",?/,"");}catch(e){}
   var srv=Date.parse(datos.actualizado);if(srv)DESFASE=srv-new Date();
   if(!siempre&&!PEND.length&&firma&&firma===firmaDatos&&D){D.actualizado=datos.actualizado;return;}
   firmaDatos=firma;D=mezclar(datos,true);limpiarBorrar(datos);render();revisarNuevos();}
@@ -1216,7 +1222,7 @@ function aspPedir(orden,fn){
   if(orden=="estado"){if(ASP.pide&&+new Date()-ASP.pide<40000)return;ASP.pide=+new Date();}
   var env=ASP.envT;
   pedir("aspiradora",{orden:orden},function(ok,d){
-    if(orden=="estado"){ASP.pide=0;if(ASP.envio||env!=ASP.envT)return;}   /* una consulta de antes de la orden ya no dice nada */
+    if(orden=="estado"){ASP.pide=0;if(ASP.envio||env!=ASP.envT){if(fn)fn(false,"otra orden");return;}}   /* una consulta de antes de la orden ya no dice nada */
     if(ok)aspLlego(d);
     else if(orden=="estado")ASP.err=/configurar/.test(String(d))?"Falta configurarla en la app":"No responde. Puede estar dormida o lejos del Wi-Fi";
     if(fn)fn(ok,d);
@@ -1243,9 +1249,10 @@ function aspToque(o){
   var va=function(){ASP.cuenta={o:o,hasta:+new Date()+5000};pintar();};
   if(esNoche())avisar("Es de noche. ¿Limpiar de todos modos?","es","Sí, limpiar",va,8000);else va();}
 function revisarAsp(d){var ahora=+new Date(),p;
-  if(ASP.cuenta){p=ASP.cuenta;if(ahora>=p.hasta){ASP.cuenta=null;if(ahora-p.hasta<5000)aspOrden(p.o);else avisar("No arrancó: se pasó el momento","es");}
+  if(ASP.cuenta){p=ASP.cuenta;if(ahora>=p.hasta||p.hasta-ahora>6000){ASP.cuenta=null;if(ahora>=p.hasta&&ahora-p.hasta<5000)aspOrden(p.o);else avisar("No arrancó: se pasó el momento","es");}
     if(PAG=="aspiradora")pintar();}
   if(ASP.envio&&ahora-ASP.envT>40000){aspDuda(ORDEN[ASP.envio]?ORDEN[ASP.envio].toLowerCase():"potencia");pintar();}
+  if(ASP.prog&&ASP.prog-ahora>ASP.min*60000+60000){ASP.prog=0;llega("Cambió la hora de la tablet. Vuelve a programar la limpieza","es");}   /* si no, saldría tarde */
   if(ASP.prog&&ahora>=ASP.prog){p=ASP.prog;ASP.prog=0;
     if(ahora-p>120000)llega("La limpieza de las "+horaDe(p)+" no arrancó: se pasó la hora","no");
     else aspSola("limpiar",function(){return !esNoche()&&(enBase()||ASP.e.codigo==1);},"La limpieza de las "+horaDe(p)+" no arrancó");}
@@ -1254,7 +1261,8 @@ function revisarAsp(d){var ahora=+new Date(),p;
   /* con la página abierta, cada 5 s; si anda y hay que avisar cuando termine, cada minuto */
   if(!ASP.envio&&(PAG=="aspiradora"&&!enMarco&&seg%5==0||ASPOP.avisar&&(andando()||ASP.e&&ASP.e.codigo==3)&&seg%60==0))aspPedir("estado");}
 /* algo que se programó: se mira primero cómo está, y se intenta una sola vez */
-function aspSola(o,sirve,queja){ASP.pide=0;aspPedir("estado",function(ok){if(ok&&!ASP.envio&&!ASP.cuenta&&sirve())aspOrden(o);else if(queja)llega(queja+(ok?": no estaba lista":": la aspiradora no respondió"),"no");});}
+function aspSola(o,sirve,queja){var t0=+new Date();ASP.pide=0;aspPedir("estado",function(ok){var va=new Date()-t0,tarde=va<0||va>30000;   /* una respuesta vieja no mueve nada */
+  if(ok&&!tarde&&!ASP.envio&&!ASP.cuenta&&sirve())aspOrden(o);else if(queja)llega(queja+(tarde?": la aspiradora respondió tarde":ok?": no estaba lista o alguien la estaba usando":": la aspiradora no respondió"),"no");});}
 PAGINAS.aspiradora=function(){
   var e=ASP.e,c=e?e.codigo:0,h='<div class="dos"><div class="c"><div class="big">'+esc(e?aspEstado():ASP.err?"No responde":"Preguntando…")+'</div><p class="m" style="margin:6px 0">'+
     esc(ASP.nota||(e?"Dato de las "+horaDe(ASP.t):ASP.err.replace("No responde. ","")))+"</p>",i;
@@ -1292,13 +1300,15 @@ function revisarVersion(aMano){
 function filaVersion(){
   var f=ACT.fase,t,b,n=ACT.nombre||NUEVA&&NUEVA.nombre||"";
   if(f=="bajando"){t="Descargando la del "+n+", "+(+ACT.pct||0)+' %<div class="ba"><i class="ab" style="width:'+(+ACT.pct||0)+'%"></i></div>';b="";}
-  else if(f=="lista"||f=="instalando"){t=esc(f=="instalando"?"Se abrió el instalador. Toca Instalar en esa pantalla":ACT.error||"Descargada la del "+n+". Falta que toques Instalar");b=boton("instalar","Instalar","ab");}
-  else if(f=="error"){t='<span class="es no">'+esc(ACT.error)+"</span>";b=(ACT.pagina?boton("pagina","Abrir la página"):"")+boton("bajar","Reintentar","ab");}
+  else if(f=="lista"||f=="instalando"){t=esc(f=="instalando"?"Se abrió el instalador. Toca Instalar en esa pantalla":ACT.error||"Descargada la del "+n+". Falta que toques Instalar");var otra=NUEVA&&+NUEVA.codigo>+ACT.codigo;
+    if(otra)t="Hay una más nueva que la descargada, del "+esc(NUEVA.nombre);
+    b=boton("instalar","Instalar",otra?"":"ab")+(otra||ACT.error?" "+boton("bajar",otra?"Actualizar ahora":"Descargar otra vez",otra?"ab":""):"")+(ACT.error&&ACT.pagina?" "+boton("pagina","Abrir la página"):"");}
+  else if(f=="error"){t='<span class="es no">'+esc(ACT.error)+"</span>";b=(ACT.pagina?boton("pagina","Abrir la página")+" ":"")+boton("bajar","Reintentar","ab");}
   else if(hayVersion()){t="Tienes la del "+esc(MI_VER[1])+". Hay una nueva, del "+esc(n);b=boton("bajar","Actualizar ahora","ab");}
   else{t="Del "+esc(MI_VER[1])+(BUSCA.est=="mal"?". No se pudo buscar otra a las "+horaDe(BUSCA.t):BUSCA.est=="nada"?". No hay otra publicada":BUSCA.est=="ok"?". Es la última, revisada a las "+horaDe(BUSCA.t):"");
     b=BUSCA.est=="va"&&BUSCA.mano?'<button class="b off">'+GIRA+"Buscando</button>":boton("buscar","Buscar actualización");}
   return fila("Versión del panel",t,b);}
-function fila(t,s,b,pri){return '<div class="li'+(pri?" pri":"")+'"><div class="ce">'+t+"<small>"+s+"</small></div>"+(b?'<div class="cd">'+b+"</div>":"")+"</div>";}
+function fila(t,s,b,pri){b=b||"";return '<div class="li'+(pri?" pri":"")+'"><div class="ce">'+t+"<small>"+s+"</small>"+(b.length>150?'<div class="chs" style="margin-top:8px">'+b+"</div></div>":"</div>"+(b?'<div class="cd">'+b+"</div>":""))+"</div>";}   /* con varios botones, van debajo */
 PAGINAS.ajustes=function(){
   var g=!!(VERT?VISTA.v:VISTA.h),b=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[],act=D&&D.actualizado?Date.parse(D.actualizado):0;
   return {t:"Ajustes",c:'<div class="c">'+
@@ -1520,7 +1530,7 @@ var AC={
   asp:aspToque,
   aspver:function(){ASP.err="";ASP.pide=0;pintar();aspPedir("estado");},
   acan:function(){ASP.cuenta=null;ASP.nota="Cancelado, no arrancó";pintar();},
-  mas:function(m){ASP.prog=+m?+new Date()+m*60000:0;pintar();avisar(+m?"Empieza a las "+horaDe(ASP.prog)+", si está lista":"Listo, no va a arrancar sola");},
+  mas:function(m){ASP.min=+m;ASP.prog=+m?+new Date()+m*60000:0;pintar();avisar(+m?"Empieza a las "+horaDe(ASP.prog)+", si está lista":"Listo, no va a arrancar sola");},
   sw:function(k){ASPOP[k]=!ASPOP[k];guardarLocal("aspOpciones",ASPOP);pintar();},
   eq:function(i){EQ[i]=!EQ[i];pintar();},
   vernuevo:function(){EQNUEVO="";ir("wifi");},
@@ -1554,7 +1564,7 @@ $("toquetxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)AC.enviar()
 
 /* ---------- arranque */
 poner("cancelar",VOLVER);poner("cerrarToque",VOLVER);
-if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=mezclar(JSON.parse(guardado),false);CONEX.bien=Date.parse(D.actualizado)||0;}catch(e){D=null;}}
+if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=mezclar(sanos(JSON.parse(guardado)),false);CONEX.bien=Date.parse(D.actualizado)||0;}catch(e){D=null;}}
   if(Panel.actualizacion)try{ACT=JSON.parse(Panel.actualizacion());}catch(e){}}
 medir();pintar();
 tic();cargar();cargarDisp();
