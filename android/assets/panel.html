@@ -497,15 +497,21 @@ function deshacer(){clearTimeout(tBorrar);if(borrada){D.tareas.splice(borrada.i,
 var CAM={ok:null,luz:-1,oscuro:false,err:"",activa:true};
 function modoReloj(){return esNoche()||CAM.oscuro;}
 /* sensor de luz de la tablet: si Fire OS lo entrega, la cámara no hace falta para saber si apagaron la luz */
-var LUZ={sensor:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),lux:-1,desde:+new Date(),mudo:false};
-/* algunos sensores se registran pero nunca mandan lecturas: al minuto sin datos, la cámara vuelve a medir la luz */
-function revisarSensorMudo(){if(LUZ.sensor&&LUZ.lux<0&&+new Date()-LUZ.desde>60000){LUZ.sensor=false;LUZ.mudo=true;revisarCamara();}}
+/* El sensor solo se usa después de que haya visto luz (más de 15 lux) al menos una vez:
+   uno que no manda lecturas, o que siempre da 0, no puede dejar el panel a oscuras de día.
+   Mientras tanto, la luz la sigue midiendo la cámara, como antes. */
+var LUZ={hay:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),sensor:false,lux:-1,confiable:false};
+try{LUZ.confiable=localStorage.getItem("luzConfiable")=="1";}catch(e){}
+LUZ.sensor=LUZ.hay&&LUZ.confiable;
 function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;
   if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
   if(!CAM.oscuro&&antes&&enMarco&&$("marco").className=="reloj"){salirMarco();}}
 window.luzSensor=function(lux){
-  if(lux<0){LUZ.sensor=false;revisarCamara();return;}   /* no hay sensor: sigue la cámara */
-  LUZ.sensor=true;LUZ.mudo=false;LUZ.lux=lux;
+  if(lux<0){LUZ.hay=LUZ.sensor=false;revisarCamara();return;}   /* no hay sensor: sigue la cámara */
+  LUZ.lux=lux;
+  if(!LUZ.confiable&&lux>15){LUZ.confiable=true;try{localStorage.setItem("luzConfiable","1");}catch(e){}}
+  LUZ.sensor=LUZ.hay&&LUZ.confiable;
+  if(!LUZ.sensor){revisarCamara();return;}               /* todavía no ha visto luz: manda la cámara */
   if(!CAM.oscuro&&lux<5)cuartoOscuro(true);              /* apagaron la luz (umbral por ajustar en la tablet) */
   else if(CAM.oscuro&&lux>15)cuartoOscuro(false);        /* la prendieron */
   if(!enMarco&&!SONANDO)brillo(-1);                      /* el brillo sigue la luz del cuarto */
@@ -624,7 +630,8 @@ function verDisp(){if(!DISP)return;
   $("panelInfo").innerHTML="Versión del "+esc(MI_VER[1])+
     (bat.length>=2?"<br>Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", cargando":", sin cargador")+
       (bat.length>=4&&+bat[2]>0?", "+esc(String(bat[2]).replace(".",","))+" °C":""):"")+
-    (LUZ.sensor?"<br>Luz: sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando la primera lectura")+(CAM.oscuro?" (cuarto oscuro)":""):"<br>Luz: con la cámara"+(LUZ.mudo?" (el sensor no manda lecturas)":""))+
+    (LUZ.sensor?"<br>Luz: sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando la primera lectura")+(CAM.oscuro?" (cuarto oscuro)":"")
+      :"<br>Luz: con la cámara"+(LUZ.hay?" (el sensor marca "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"sin lecturas")+"; se usa cuando vea luz)":""))+
     (CAM.ok===false?"<br>Cámara: no disponible":CAM.activa?(CAM.ok?"<br>Cámara: prendida"+(LUZ.sensor?"":" ("+(CAM.oscuro?"cuarto oscuro":"cuarto con luz")+")"):""):"<br>Cámara: apagada");
   $("verEstado").style.display="none";$("instalarVer").style.display="none";$("buscarVer").style.display="inline-block";$("buscarVer").innerHTML="Buscar actualización";
   $("nuevaver").style.display="none";  /* aquí está su propio botón */
@@ -838,7 +845,6 @@ function tic(){
   if(document.body.className!=cls)document.body.className=cls;
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
-  revisarSensorMudo();
   revisarCamara();
   var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
   if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
