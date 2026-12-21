@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        // sin carpeta, Android 4.0 deja localStorage solo en la memoria y se pierde al reiniciar
+        s.setDatabasePath(getDir("paginas", MODE_PRIVATE).getPath());
         s.setAllowFileAccess(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);

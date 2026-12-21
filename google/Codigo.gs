@@ -296,14 +296,7 @@ function doGet(e) {
       case 'fotos_anio': return json_(fotosDelAnio_(p.anio, 40));
 
       case 'dibujos': return json_(dibujosDe_(p.nino, p.anio));
-      case 'tarea_nueva': return json_(cambiarTareas_(ts => {
-        const t = String(p.texto || '').trim().slice(0, 120);
-        if (t && ts.length < MAX_TAREAS) {
-          ts.push({ id: nuevoId_(), texto: t, hecha: false, para: paraQuien_(p.para), de: quien });
-          if (!cabe_(ts)) ts.pop();   // la lista llegó al tope de Google: no se agrega
-          else anotarHist_([ts[ts.length - 1]]);
-        }
-      }));
+      case 'tarea_nueva': return json_(tareaNueva_(p, quien));
       // tareas que se aprenden: "+" agrega la sugerida, "×" la esconde por hoy
       case 'sugerida_aceptar': return json_(cambiarTareas_(ts => {
         const s = sugeridas_(ts).find(x => x.id === String(p.id || ''));
@@ -321,11 +314,14 @@ function doGet(e) {
         escribir_('TAREAS_NO', { dia: dia, ids: ids.slice(-20) });
       }); return json_(datos_());
       case 'tarea_marcar': return json_(cambiarTareas_(ts => ts.forEach(t => {
-        if (t.id === p.id) { t.hecha = !t.hecha; t.dia = hoy_(); t.por = quien; }
+        if (t.id !== p.id) return;
+        // hecha=1 o 0: así debe quedar, y repetirlo no la devuelve; sin eso (relojes, app anterior) cambia de estado
+        const hecha = p.hecha === '1' ? true : p.hecha === '0' ? false : !t.hecha;
+        if (hecha !== !!t.hecha) { t.hecha = hecha; t.dia = hoy_(); t.por = quien; }
       })));
       case 'tarea_borrar': return json_(cambiarTareas_(ts => {
         const i = ts.findIndex(t => t.id === p.id); if (i >= 0) ts.splice(i, 1);
-      }));
+      }, () => recordarId_(p.id)));
       case 'mensaje_nuevo': conCandado_(() => {
         const texto = String(p.texto || '').trim().slice(0, 600);
         if (!texto) return;
@@ -402,12 +398,47 @@ function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function cambiarTareas_(fn) {
+// La tablet le pone un id a cada tarea nueva. Si la respuesta se pierde, la vuelve a mandar con el mismo id:
+// los ids recibidos se recuerdan aunque la tarea ya se haya marcado, borrado o limpiado, para que no vuelva.
+const ID_TABLETA_ = /^t[a-z0-9]{9,30}$/;
+const MAX_IDS = 300;
+function recordarId_(id) {
+  id = String(id || '');
+  let ids = leer_('TAREAS_IDS', []);
+  if (!ID_TABLETA_.test(id) || ids.indexOf(id) >= 0) return;
+  ids = ids.concat([id]).slice(-MAX_IDS);
+  while (!cabe_(ids)) ids.shift();
+  escribir_('TAREAS_IDS', ids);
+}
+
+/**
+ * Agrega una tarea. Con el id de la tablet, la respuesta trae además `recibida` (ya está guardada, ahora o antes)
+ * o `rechazo` {id, motivo}: 'lleno' (no cabe) o 'id' (no tiene la forma esperada). Sin id, como siempre.
+ */
+function tareaNueva_(p, quien) {
+  const texto = String(p.texto || '').trim().slice(0, 120), id = String(p.id || ''), extra = {};
+  const rechazar = motivo => { extra.rechazo = { id: id.slice(0, 40), motivo: motivo }; };
+  const datos = cambiarTareas_(ts => {
+    if (id && !ID_TABLETA_.test(id)) { rechazar('id'); return; }
+    if (id && (ts.some(t => t.id === id) || leer_('TAREAS_IDS', []).indexOf(id) >= 0)) { extra.recibida = id; return; }
+    if (!texto) return;
+    const t = { id: id || nuevoId_(), texto: texto, hecha: false, para: paraQuien_(p.para), de: quien };
+    if (ts.length >= MAX_TAREAS || !cabe_(ts.concat([t]))) { rechazar('lleno'); return; }
+    ts.push(t);
+    anotarHist_([t]);
+    if (id) extra.recibida = id;
+  }, () => { if (extra.recibida) recordarId_(id); });
+  return Object.assign(datos, extra);
+}
+
+/** Cambia la lista dentro del candado; `despues` corre cuando ya quedó guardada. */
+function cambiarTareas_(fn, despues) {
   const dia = hoy_();
   conCandado_(() => {
     const ts = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
     fn(ts);
     escribir_('TAREAS', ts);
+    if (despues) despues();
   });
   return datos_();
 }

@@ -81,6 +81,8 @@ button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padd
 .t .quien{font-size:13px;font-weight:600;white-space:nowrap;margin-left:4px}
 .quien.p0{color:#0A6CFF}.quien.p1{color:#E5336D}.quien.p2{color:#AF52DE}.quien.p3{color:#F07B00}.quien.dos{color:#10A37F}
 .t .x{position:absolute;right:0;top:0;bottom:0;width:34px;font-size:22px;color:#C7C7CE;text-align:right}
+.t .pend{font-size:13px;font-weight:600;color:#A85B00;margin-right:6px}
+body.noche .t .pend{color:#FF9F0A}
 .vacia{color:#8A8A93;padding:8px 0}
 /* tareas que se aprenden: sugeridas en gris al final de la lista; "+" la agrega, "×" la esconde por hoy */
 .t.sug .txt{color:#8A8A93}
@@ -477,7 +479,7 @@ function render(){
   var h="", ts=D.tareas||[], varios=(D.personas||[]).length>1;
   for(var i=0;i<ts.length;i++){var t=ts[i];
     var quien=varios&&t.para?(t.para=="Ambos"?((D.personas||[]).length==2?"los dos":"todos"):t.para):"",cq=t.para=="Ambos"?"dos":"p"+Math.max(0,(D.personas||[]).indexOf(t.para))%4;
-    h+='<div class="t'+(t.hecha?' hecha':'')+'" data-id="'+esc(t.id)+'"><span class="c'+(t.hecha?' acb':'')+'"></span><span class="txt">'+esc(t.texto)+'</span>'+
+    h+='<div class="t'+(t.hecha?' hecha':'')+'" data-id="'+esc(t.id)+'"><span class="c'+(t.hecha?' acb':'')+'"></span>'+(t.pend?'<span class="pend">'+esc(t.pend)+'</span>':'')+'<span class="txt">'+esc(t.texto)+'</span>'+
        (quien?' <span class="quien '+cq+'">'+esc(quien)+'</span>':'')+'<button class="x" data-id="'+esc(t.id)+'">×</button></div>';}
   var pend=0;for(var q=0;q<ts.length;q++)if(!ts[q].hecha)pend++;
   $("faltan").innerHTML=pend?(pend==1?"1 pendiente":pend+" pendientes"):"";
@@ -619,26 +621,123 @@ function cancelarNueva(){$("nuevatxt").value="";terminarDeEscribir();$("nueva").
 /* las sugeridas solo de 5 a.m. a 9 p.m.; un script viejo no las manda y no se muestra nada */
 function verSugeridas(){var h=local().getHours();return h>=5&&h<21;}
 var sugVisibles=null;
+
+/* ---------- lo que se hace con las tareas y el servicio todavía no confirma.
+   Cada tarea nueva, marcada o borrada queda en PEND (y en localStorage) hasta que el servicio responda: se pone encima
+   de cualquier dato que llegue y se reintenta sola. Van de a una. Sin respuesta no se sabe si alcanzó a guardarse:
+   antes de repetir se consulta cómo está, y la tarea nueva va siempre con el mismo id para que el servicio no la duplique.
+   {id, nueva, texto, para, hecha: como debe quedar (null = no se ha tocado), srv: como está en el servicio, borrar,
+    otras: tareas iguales que ya había, n: intentos, sig: cuándo se intenta, error: no cupo} */
+var PEND=[],ENVIO=null,cambios=0/* confirmados: lo pedido antes del último trae la lista de antes y no sirve */,ESPERAS=[5,15,60];
+try{PEND=JSON.parse(localStorage.getItem("porGuardar")||"[]")||[];}catch(e){}
+function guardarPend(){try{localStorage.setItem("porGuardar",JSON.stringify(PEND));}catch(e){}}
+function pendDe(id){for(var i=0;i<PEND.length;i++)if(PEND[i].id==id)return PEND[i];return null;}
+function quitarPend(p){for(var i=0;i<PEND.length;i++)if(PEND[i]===p){PEND.splice(i,1);return;}}
+function esDeTableta(id){return /^t[a-z0-9]{9,30}$/.test(id);}
+function mismoTexto(a,b){return String(a||"").replace(/\s+/g," ").toLowerCase()==String(b||"").replace(/\s+/g," ").toLowerCase();}
+function iguales(ts,p){var r=[];for(var i=0;i<ts.length;i++)if(mismoTexto(ts[i].texto,p.texto))r.push(ts[i].id);return r;}
+/* la tarea nueva p ya está en el servicio con este id (un script anterior le pone el suyo) */
+function yaGuardada(p,id){
+  for(var i=0;i<PEND.length;i++)if(PEND[i]!==p&&PEND[i].nueva&&mismoTexto(PEND[i].texto,p.texto))PEND[i].otras.push(id);
+  if(borrada&&borrada.t.id==p.id)borrada.t.id=id;
+  p.id=id;p.nueva=false;p.srv=false;p.n=0;p.sig=0;p.error="";}
+/* pone lo pendiente encima de los datos. fresco: acaban de llegar del servicio (no son los guardados ni los que ya se ven) */
+function mezclar(datos,fresco){
+  var ts=datos.tareas||(datos.tareas=[]),ps=PEND.slice(),i,j,p,t,k;
+  for(i=0;i<ps.length;i++){p=ps[i];
+    for(t=null,k=-1,j=0;j<ts.length;j++)if(ts[j].id==p.id){t=ts[j];k=j;}
+    if(p.nueva&&fresco){
+      if(t)yaGuardada(p,t.id);
+      else if(p.n>0)for(j=0;j<ts.length;j++)if(mismoTexto(ts[j].texto,p.texto)&&!esDeTableta(ts[j].id)&&p.otras.indexOf(ts[j].id)<0){
+        t=ts[j];k=j;yaGuardada(p,t.id);break;}}
+    if(p.nueva){
+      if(p.borrar){if(t)ts.splice(k,1);continue;}
+      if(!t){t={id:p.id,texto:p.texto,para:p.para};ts.push(t);}
+      t.hecha=!!p.hecha;
+      t.pend=p.error?"La lista está llena, toca para reintentar:":(p.n==0&&!ENVIO)||(p.n==1&&ENVIO&&ENVIO.p===p)?"Guardando…":"Por guardar";
+      continue;}
+    if(!t){if(fresco)quitarPend(p);continue;}            /* ya no existe: no hay nada que marcar ni borrar */
+    if(fresco){p.srv=!!t.hecha;
+      if(!p.borrar&&!(ENVIO&&ENVIO.p===p)&&(p.hecha===null||p.hecha===p.srv)){quitarPend(p);delete t.pend;continue;}}
+    delete t.pend;
+    if(p.borrar)ts.splice(k,1);else if(p.hecha!==null)t.hecha=p.hecha;}
+  var sg=datos.sugeridas||[];
+  for(j=sg.length-1;j>=0;j--)for(i=0;i<PEND.length;i++)if(PEND[i].nueva&&mismoTexto(PEND[i].texto,sg[j].texto)){sg.splice(j,1);break;}
+  if(fresco)guardarPend();
+  return datos;}
+function pintarPend(){guardarPend();firmaDatos="";if(D){mezclar(D,false);render();}}
+function agregarTarea(texto,para){
+  if(!D)D={tareas:[]};
+  var p={id:"t"+(+new Date()).toString(36)+Math.random().toString(36).substr(2,8),nueva:true,texto:texto,para:para||"Ambos",
+    hecha:null,srv:false,borrar:false,n:0,sig:0,error:""};
+  p.otras=iguales(D.tareas||[],p);PEND.push(p);pintarPend();enviarPend();}
+function marcarTarea(id){
+  var p=pendDe(id),t=null,ts=D.tareas||[];for(var i=0;i<ts.length;i++)if(ts[i].id==id)t=ts[i];
+  if(!t)return;
+  if(p&&p.error){p.error="";p.sig=0;pintarPend();enviarPend();return;}
+  if(!p){p={id:id,nueva:false,texto:t.texto,otras:[],hecha:null,srv:!!t.hecha,borrar:false,n:0,sig:0,error:""};PEND.push(p);}
+  p.hecha=t.hecha=!t.hecha;
+  if(!p.nueva&&p.n==0&&p.hecha===p.srv)quitarPend(p);     /* marcó y desmarcó antes de que saliera */
+  pintarPend();enviarPend();}
+function borrarTarea(id){
+  var p=pendDe(id);
+  if(p&&p.nueva&&(p.n==0||p.error))quitarPend(p);         /* nunca llegó al servicio */
+  else{if(!p){p={id:id,nueva:false,texto:"",otras:[],hecha:null,srv:false,n:0,sig:0,error:""};PEND.push(p);}
+    p.borrar=true;p.sig=0;}
+  pintarPend();enviarPend();}
+/* sale el siguiente que esté listo; tic lo llama cada segundo */
+function enviarPend(){
+  var ahora=+new Date(),p=null,i;
+  if(ENVIO){if(ahora-ENVIO.t<3*60000)return;ENVIO=null;}  /* la respuesta se perdió */
+  for(i=0;i<PEND.length&&!p;i++)if(!PEND[i].error&&(PEND[i].sig<=ahora||PEND[i].sig-ahora>3*60000))p=PEND[i];
+  if(!p)return;
+  var e=ENVIO={p:p,t:ahora};
+  if(p.n==0){mandarPend(e);return;}
+  pedir("datos",{},function(ok,datos){                    /* reintento: primero, cómo está */
+    if(ENVIO!==e)return;
+    if(!ok||!datos||!datos.tareas){fallaPend(e);estado(false,datos);return;}
+    ENVIO=null;ponerDatos(datos,true);estado(true);
+    if(PEND.indexOf(p)<0||p.error){enviarPend();return;}
+    e.t=+new Date();ENVIO=e;mandarPend(e);});}
+function fallaPend(e){var p=e.p;ENVIO=null;p.n++;p.sig=+new Date()+(ESPERAS[p.n-2]||180)*1000;pintarPend();enviarPend();}
+function mandarPend(e){
+  var p=e.p,id=p.id,que=p.borrar?"borrar":p.nueva?"nueva":"marcar",q={id:id};
+  if(que=="nueva"){q.texto=p.texto;q.para=p.para;}
+  if(que=="marcar")q.hecha=p.hecha?"1":"0";
+  if(p.n==0)p.n=1;guardarPend();                          /* desde aquí puede que ya esté guardado, aunque no haya respuesta */
+  pedir("tarea_"+que,q,function(ok,datos){
+    if(ENVIO!==e)return;
+    if(!ok||!datos||!datos.tareas){fallaPend(e);estado(false,datos);return;}
+    ENVIO=null;cambios++;
+    var esta=false;for(var i=0;i<datos.tareas.length;i++)if(datos.tareas[i].id==id)esta=true;
+    /* recibida y no está: ya la borraron o la limpiaron en otra parte. Borrada y no está: listo */
+    if(p.nueva&&!esta&&(que=="nueva"?datos.recibida==id:iguales(datos.tareas,p).length==0))quitarPend(p);
+    D=mezclar(datos,true);                                /* si está como debe quedar, sale de PEND aquí */
+    if(PEND.indexOf(p)>=0){
+      if(!p.nueva)p.n=0;                                  /* falta otro paso (marcarla, borrarla): sale enseguida */
+      else if(p.borrar)quitarPend(p);
+      else p.error="lleno";}                              /* ni guardada ni en la lista: no cupo */
+    pintarPend();estado(true);enviarPend();});}
+
 function accion(nombre,params){
   /* se ve al instante; el servicio confirma después */
   var ts=D.tareas,i;
-  if(nombre=="sugerida_aceptar"||nombre=="sugerida_descartar"){var sg=D.sugeridas||[];
-    for(i=0;i<sg.length;i++)if(sg[i].id==params.id){
-      if(nombre=="sugerida_aceptar")ts.push({id:"tmp"+(+new Date()),texto:sg[i].texto,hecha:false,para:sg[i].para||"Ambos"});
-      sg.splice(i,1);break;}}
-  if(nombre=="tarea_marcar")for(i=0;i<ts.length;i++)if(ts[i].id==params.id)ts[i].hecha=!ts[i].hecha;
-  if(nombre=="tarea_borrar"&&!params.ya){
+  if(nombre=="tarea_nueva")return agregarTarea(params.texto,params.para);
+  if(nombre=="tarea_marcar")return marcarTarea(params.id);
+  if(nombre=="sugerida_aceptar"||nombre=="sugerida_descartar"){var sg=D.sugeridas||[],s=null;
+    for(i=0;i<sg.length;i++)if(sg[i].id==params.id){s=sg.splice(i,1)[0];break;}
+    if(nombre=="sugerida_aceptar"){if(s)agregarTarea(s.texto,s.para);return;}}
+  if(nombre=="tarea_borrar"){
     for(i=0;i<ts.length;i++)if(ts[i].id==params.id){borrada={t:ts.splice(i,1)[0],i:i};break;}
     render();avisar("Tarea borrada");
     clearTimeout(tBorrar);tBorrar=setTimeout(function(){var b=borrada;borrada=null;ocultarAviso();
-      if(b)accion("tarea_borrar",{id:b.t.id,ya:1});},6000);
+      if(b)borrarTarea(b.t.id);},6000);
     return;}
-  if(params.ya)delete params.ya;
-  if(nombre=="tarea_nueva")ts.push({id:"tmp"+(+new Date()),texto:params.texto,hecha:false,para:"Ambos"});
   if(nombre=="mensaje_borrar")D.mensajes.shift();
   render();
   firmaDatos="";   /* el cambio local se confirma o se deshace con la próxima respuesta */
-  pedir(nombre,params,function(ok,datos){if(ok&&datos&&datos.tareas)ponerDatos(datos,true);estado(ok,datos);});
+  var antes=cambios;
+  pedir(nombre,params,function(ok,datos){if(ok&&datos&&datos.tareas&&antes==cambios)ponerDatos(datos,true);estado(ok,datos);});
 }
 
 /* ---------- versión: avisa cuando el Mac tiene una más nueva */
@@ -829,14 +928,14 @@ function mandarToque(texto){if(!texto||!TOQUE_PARA)return;var para=TOQUE_PARA;
 var cargando=0,ultimaCarga=0;
 function cargar(){var ahora=+new Date();
   if(cargando&&ahora-cargando<3*60000)return;
-  cargando=ultimaCarga=ahora;
-  pedir("datos",{},function(ok,datos){cargando=0;if(ok&&datos&&!datos.error)ponerDatos(datos,false);estado(ok,datos);});}
+  cargando=ultimaCarga=ahora;var antes=cambios;
+  pedir("datos",{},function(ok,datos){cargando=0;if(ok&&antes!=cambios)return cargar();if(ok&&datos&&!datos.error)ponerDatos(datos,false);estado(ok,datos);});}
 /* el navegador viejo se llena si se rehace todo cada 30 s: solo se redibuja cuando los datos cambian */
 var firmaDatos="";
 function ponerDatos(datos,siempre){
   var firma="";try{firma=JSON.stringify(datos).replace(/"actualizado":"[^"]*",?/,"");}catch(e){}
-  if(!siempre&&firma&&firma===firmaDatos&&D){D.actualizado=datos.actualizado;return;}
-  firmaDatos=firma;D=datos;render();}
+  if(!siempre&&!PEND.length&&firma&&firma===firmaDatos&&D){D.actualizado=datos.actualizado;return;}
+  firmaDatos=firma;D=mezclar(datos,true);render();}
 function estado(ok,err){
   var e=$("estado");
   if(ok){e.innerHTML="";return;}
@@ -1052,6 +1151,7 @@ function tic(){
   if(document.body.className!=cls)document.body.className=cls;
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
+  enviarPend();
   revisarCamara();
   revisarSensor();
   var vs=verSugeridas();if(sugVisibles!==null&&vs!==sugVisibles&&D&&D.sugeridas&&D.sugeridas.length)render();sugVisibles=vs;
@@ -1106,7 +1206,7 @@ tocar($("instalarVer"),function(ev){parar(ev);$("instalarVer").style.display="no
   $("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
 tocar($("agregar"),function(){$("agregar").style.display="none";$("nueva").style.display="block";$("nuevatxt").focus();});
 function guardar(){var v=$("nuevatxt").value.replace(/^\s+|\s+$/g,"");$("nuevatxt").value="";terminarDeEscribir();
-  $("nueva").style.display="none";$("agregar").style.display="block";if(v)accion("tarea_nueva",{texto:v});}
+  $("nueva").style.display="none";$("agregar").style.display="block";if(v)agregarTarea(v);}
 tocar($("guardar"),guardar);
 tocar($("cancelar"),cancelarNueva);
 tocar($("deshacer"),deshacer);
@@ -1118,7 +1218,7 @@ $("nuevatxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)guardar();}
   for(var i=0;i<CAMPOS.length;i++){var c=$(CAMPOS[i]);for(var j=0;j<cuando.length;j++)c.addEventListener(cuando[j],si,false);c.addEventListener("blur",no,false);}})();
 document.addEventListener("touchstart",function(){if(!enMarco)ultimoToque=+new Date();},false);
 
-if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=JSON.parse(guardado);render();}catch(e){}}}
+if(window.Panel){var guardado=Panel.ultimo();if(guardado){try{D=mezclar(JSON.parse(guardado),false);render();}catch(e){}}}
 tic();cargar();cargarDisp();
 setInterval(cargarDisp,3*60*1000);
 revisarVersion();setInterval(revisarVersion,15*60*1000);
@@ -1156,7 +1256,10 @@ function ejemplo(accion,params,fn){
     return setTimeout(function(){fn(true,{codigo:c,estado:["","Quieta","Limpiando","En pausa","Con un problema","Cargando","Volviendo a la base","Carga completa"][c],falla:"",modo:"zigzag",m2:14,minutos:21,bateria:72,carga:c==5?2:1,filtro:64,cepillo:80});},300);}
   if(accion=="dispositivos")return fn(true,{total:6,hora:"16:10",enCasa:["Ana","Leo"],wifi:{nombre:"Casa de ejemplo",clave:"clave-de-ejemplo"},lista:[{nombre:"Celular de Ana",conocido:true},{nombre:"Celular de Leo",conocido:true},{nombre:"Portátil",conocido:true},{nombre:"Televisor",conocido:true},{nombre:"Impresora",conocido:true},{nombre:"Sin nombre",ip:"192.168.1.23",conocido:false,mac:"6A:21:9C:04:11:3B",privada:true,desde:"20 dic",nuevo:true},{nombre:"Sin nombre",ip:"192.168.1.40",conocido:false,mac:"DC:4F:22:00:11:22",privada:false,desde:"20 dic",nuevo:true,marca:"Espressif (enchufe o bombillo inteligente)"},{nombre:"Robbie",ip:"192.168.1.30",conocido:true,mac:"B8:50:D8:00:11:23",privada:false,desde:"",marca:"Xiaomi",aspiradora:true}]});
   if(accion=="version")return fn(true,{codigo:1,nombre:"20 dic, 09:30"});
-  fn(true,window.EJEMPLO);
+  var ej=window.EJEMPLO.tareas,sale=null;
+  if(accion=="tarea_nueva"){ej.push({id:params.id,texto:params.texto,para:params.para,hecha:false});sale=params.id;}
+  for(var i=ej.length-1;i>=0;i--)if(ej[i].id==params.id){if(accion=="tarea_marcar")ej[i].hecha=params.hecha=="1";if(accion=="tarea_borrar")ej.splice(i,1);}
+  var copia=JSON.parse(JSON.stringify(window.EJEMPLO));copia.recibida=sale;fn(true,copia);
 }
 </script>
 </body></html>
