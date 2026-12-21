@@ -74,8 +74,7 @@ graph LR
 | `TRM` | `no` | para ocultar el dólar en pesos colombianos (opcional) |
 | `HOJA_VERSOS` | id de la hoja | ver el paso 2 (opcional) |
 | `ALTURA_M` | `2600` | altura de la casa en metros, para la Estación Espacial (opcional, por defecto Bogotá) |
-
-| `NINOS` | `Ana,Leo` | los niños, para la galería de dibujos (opcional; ver [Galería de dibujos](#galería-de-dibujos)) |
+| `NINOS` | `Sara,Tomás` | los niños: galería de dibujos, tareas y mensajes (opcional; ver [Galería de dibujos](#galería-de-dibujos) y [Mensajes de la casa](#mensajes-de-la-casa)). Un nombre que también esté en `PERSONAS` cuenta como papá |
 
 4. Elige la función `configurar` y toca **Ejecutar**. Autoriza el acceso (Gmail, Drive y servicios externos). En el registro aparecen la **clave de la tablet** y una clave por persona: guárdalas.
    - Si tienes varias cuentas de Google abiertas y la ventana de permisos falla, hazlo en una ventana de incógnito con solo esa cuenta.
@@ -178,6 +177,20 @@ El panel recuerda qué tareas se agregan y qué día. Si una tarea se agregó el
 
 La tablet le pone un id a cada tarea nueva. El script recuerda los últimos 300 en la propiedad `TAREAS_IDS`: si la respuesta se pierde y la tablet vuelve a mandar la tarea, no se repite, y si alguien ya la borró no vuelve. En la lista caben 40 tareas; si no hay campo, la fila lo dice y un toque vuelve a intentar.
 
+### Tareas para otro día y para los niños
+
+El script acepta en `tarea_nueva` un `para` con el nombre de un niño de `NINOS` y un `desde`: una fecha `AAAA-MM-DD` o `despues` (sin fecha). `tarea_fecha` (`id`, `desde`) cambia el día; sin `desde`, vuelve a hoy. Cuando llega su fecha, la tarea pasa a ser de hoy sola. Una fecha que no existe no se guarda: la tarea queda para hoy. Las de otro día no cuentan para las sugeridas, y el reloj con la app anterior no las recibe.
+
+## Mensajes de la casa
+
+El script guarda los mensajes cortos (hasta 80 letras) entre los papás (`PERSONAS`, con reloj) y los niños (`NINOS`, que leen en el panel) en la propiedad `CHARLA`.
+
+- Un papá le escribe al otro; un niño, a uno o a los dos papás. Responder se puede siempre a un mensaje recibido.
+- Si nadie ha respondido, un niño espera 30 minutos para escribirle otra vez al mismo papá, y un papá 10 (o "enviar de todos modos"). La regla la aplica el script, no solo la pantalla.
+- Un reloj solo escribe como su dueño y solo recibe lo que esa persona mandó o recibió. La tablet los ve todos.
+- Quedan los últimos 40 o los que quepan en la propiedad, hasta 7 días. Un mensaje que falta entregar a un reloj no se bota para meter otro en sus primeras 48 horas; si no hay campo, el nuevo se rechaza. Después de 48 horas ya no llega al reloj, pero sigue en el panel.
+- El reloj nuevo confirma cada mensaje y cada aviso (cielo, batería, fiesta) después de mostrarlo. El anterior no sabe confirmar: lo que pide se da por entregado, como siempre.
+
 ## Galería de dibujos
 
 Para que los dibujos de los niños no se pierdan, sin que ellos tengan que tocar la tablet.
@@ -218,6 +231,16 @@ En la consulta `datos`, la tablet recibe además:
 
 `nuevo` es el último dibujo si llegó en las últimas 48 horas (si no, `null`); `lista`, los últimos 20.
 
+## Actualizar la app desde Drive
+
+Sirve para que la tablet reciba una versión nueva sin el computador prendido.
+
+1. En Apps Script ejecuta `revisarApp`: la primera vez crea en tu Drive la carpeta `Panel de la casa (app)`. Déjala en **Restringido**: `panel.apk` lleva adentro las claves de la casa.
+2. Sube ahí `panel.apk` y `version.json`, los dos de la misma construcción. `version.json` debe traer `{"codigo": 7, "nombre": "…", "tam": bytes, "sha256": "…"}`; sin `tam` y `sha256` no se ofrece ninguna versión.
+3. Ejecuta `revisarApp` otra vez: dice si el archivo es de verdad el de `version.json`, o qué falta, y si quedó compartido.
+
+La tablet pide el archivo por trozos (`version` y `app_parte`, solo con su clave) y revisa el sha256 antes de instalar. Si hay varios archivos con el mismo nombre vale el último. El script recuerda la versión 5 minutos. Una carpeta con ese nombre que te haya compartido otra persona no se usa. No pide permisos nuevos: usa los de Drive y servicios externos que ya tiene.
+
 ## Privacidad y seguridad
 
 - Solo los remitentes de `PERMITIDOS` pueden escribirle al panel, y el script revisa que el correo pase SPF/DKIM/DMARC (para que nadie se haga pasar por ellos).
@@ -240,7 +263,7 @@ En la consulta `datos`, la tablet recibe además:
 
 La app se construye solo en la carpeta original del proyecto: otra copia crea su propia llave y la tablet rechaza la actualización.
 
-**Para devolver el script:** pega los dos archivos guardados en el editor y guarda (la revisión del correo usa ese código); luego, en **Gestionar implementaciones → Editar**, escoge la versión anterior. Las tareas, los mensajes y las fotos se quedan. Si ya tenías más de 20 fechas, la versión anterior corta la lista cuando agregues otra.
+**Para devolver el script:** pega los dos archivos guardados en el editor y guarda (la revisión del correo usa ese código); luego, en **Gestionar implementaciones → Editar**, escoge la versión anterior. Las tareas, los mensajes y las fotos se quedan. Si ya tenías más de 20 fechas, la versión anterior corta la lista cuando agregues otra. La versión anterior no conoce los mensajes de la casa ni las tareas para otro día: los mensajes quedan guardados sin mostrarse y esas tareas se ven como si fueran de hoy.
 
 **Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Vuelve al código anterior (`git checkout main`, o el commit que servía) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
 
@@ -250,7 +273,7 @@ La app se construye solo en la carpeta original del proyecto: otra copia crea su
 node --test pruebas/*.test.js    # Node 22 o más nuevo, sin instalar nada
 ```
 
-Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras y un reloj que se puede mover; no tocan tu cuenta ni la tablet. `SCRIPT_VIEJO=carpeta APP_VIEJA=panel.html node --test pruebas/guardar.test.js` prueba la mezcla con una versión anterior. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
+Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras, un reloj que se puede mover y dos consultas que se atraviesan; no tocan tu cuenta ni la tablet. `SCRIPT_VIEJO=carpeta APP_VIEJA=panel.html node --test pruebas/guardar.test.js` prueba la mezcla con una versión anterior. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
 
 ## Soporte de pared
 
