@@ -95,7 +95,7 @@ python3 server.py                     # http://<ip-del-computador>:8080/instalar
 
 Conviene darle al computador una IP fija en el router (reserva DHCP) y ponerla en `URL_AYUDANTE` antes de construir la app.
 
-Dale también una IP fija a la tablet y ponla en `ips_permitidas` de `config.json`. La app lleva adentro la clave del script, la del Wi‑Fi y la de la aspiradora, así que el ayudante solo debe entregarla (y responder a todo lo demás) a la tablet. Sin esa lista responde a cualquier equipo de la red, como antes, y lo avisa al arrancar.
+Dale también una IP fija a la tablet y ponla en `ips_permitidas` de `config.json`. La app lleva adentro la clave del script, la del Wi‑Fi y la de la aspiradora, así que el ayudante solo debe entregarla (y responder a todo lo demás) a la tablet. Si no puedes dejarle IP fija, pon en `macs_permitidas` su identificador físico (MAC, en la tablet: Configuración → Dispositivo → Acerca de, o en la lista del Wi‑Fi del panel): el ayudante la reconoce aunque el router le cambie la IP. Es tan fácil de falsificar como la IP, así que sirve igual dentro de la casa. Sin ninguna de las dos listas responde a cualquier equipo de la red, como antes, y lo avisa al arrancar.
 
 ### El reloj (opcional)
 

@@ -1,6 +1,7 @@
 {
   "puerto": 8080,
   "ips_permitidas": ["192.168.1.40"],
+  "macs_permitidas": ["aa:bb:cc:dd:ee:ff"],
   "nombres_dispositivos": {
     "nombre-que-da-el-router": "Nombre fácil",
     "Galaxy-S24": "Celular de Ana",

@@ -63,14 +63,58 @@ def leer_permitidas():
 PERMITIDAS = leer_permitidas()
 
 
+def normalizar_mac(m):
+    """aa:bb:c:… → aa:bb:0c:… (macOS quita los ceros de la izquierda); None si no es una MAC."""
+    partes = re.split(r"[:-]", str(m).strip().lower())
+    if len(partes) != 6 or not all(re.fullmatch(r"[0-9a-f]{1,2}", x) for x in partes):
+        return None
+    return ":".join(x.zfill(2) for x in partes)
+
+
+def leer_macs():
+    """Identificadores físicos (MAC) que pueden usar el ayudante aunque cambie su IP: config.json → macs_permitidas."""
+    macs = set()
+    for x in CFG.get("macs_permitidas") or []:
+        m = normalizar_mac(x)
+        if m:
+            macs.add(m)
+        else:
+            print("macs_permitidas: no entiendo", repr(x), flush=True)
+    return macs
+
+
+MACS = leer_macs()
+
+
+def mac_de(ip):
+    """MAC del equipo que tiene esa IP en la red local, según la tabla ARP del computador."""
+    try:
+        if platform.system() == "Darwin":
+            r = subprocess.run(["arp", "-n", ip], capture_output=True, text=True, timeout=3).stdout
+        else:
+            with open("/proc/net/arp") as f:
+                r = f.read()
+            r = "\n".join(l for l in r.splitlines() if l.split()[:1] == [ip])
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for m in re.findall(r"(?:[0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2}", r):
+        m = normalizar_mac(m)
+        if m and m != "00:00:00:00:00:00" and m != "ff:ff:ff:ff:ff:ff":
+            return m
+    return None
+
+
 def ip_permitida(ip):
-    if not PERMITIDAS:
-        return True  # sin lista, como antes (se avisa al arrancar)
+    if not PERMITIDAS and not MACS:
+        return True  # sin listas, como antes (se avisa al arrancar)
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    return a.is_loopback or any(a in r for r in PERMITIDAS)
+    if a.is_loopback or any(a in r for r in PERMITIDAS):
+        return True
+    # la tablet cambió de IP: se reconoce por su identificador físico
+    return bool(MACS) and a.is_private and mac_de(ip) in MACS
 
 
 def ahora():
@@ -199,7 +243,7 @@ class Manejador(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         if not ip_permitida(self.client_address[0]):
-            log(self.client_address[0], url.path, "rechazado: no está en ips_permitidas")
+            log(self.client_address[0], url.path, "rechazado: no está en ips_permitidas ni macs_permitidas")
             return self.enviar(403, b"no permitido", "text/plain")
         if url.path in ("/", "/instalar"):
             return self.enviar(200, pagina_instalar().encode("utf-8"))
@@ -226,11 +270,11 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if not PERMITIDAS:
-        log("OJO: sin ips_permitidas en config.json, cualquier equipo del Wi-Fi puede bajar la app "
-            "(y las claves que lleva adentro). Pon ahí la IP fija de la tablet.")
+    if not PERMITIDAS and not MACS:
+        log("OJO: sin ips_permitidas ni macs_permitidas en config.json, cualquier equipo del Wi-Fi puede bajar "
+            "la app (y las claves que lleva adentro). Pon ahí la IP o el identificador físico de la tablet.")
     else:
-        log("Solo responde a:", ", ".join(str(r) for r in PERMITIDAS))
+        log("Solo responde a:", ", ".join([str(r) for r in PERMITIDAS] + [f"{len(MACS)} equipo(s) por identificador físico"] * bool(MACS)))
     threading.Thread(target=bucle_fondo, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PUERTO), Manejador)
     log(f"Ayudante del panel listo: http://<esta-ip>:{PUERTO}/instalar")
