@@ -142,6 +142,7 @@ function verso_() {
 // ------------------------------------------------------------------ cuenta regresiva
 // Fechas anuales ('MM-DD') o únicas ('YYYY-MM-DD'); se agregan por correo con "cuenta: 24/12 Nochebuena".
 const FECHAS_INICIALES = [{ fecha: '12-24', nombre: 'Nochebuena' }, { fecha: '12-31', nombre: 'Fin de año' }];
+const MAX_FECHAS = 80;
 
 function hoyCero_() { return new Date(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd') + 'T00:00:00'); }
 
@@ -159,15 +160,47 @@ function cuentas_() {
   }).filter(x => x.dias >= 0 && x.dias <= 60).sort((a, b) => a.dias - b.dias).slice(0, 2);
 }
 
-/** "24/12 Nochebuena", "20/06/2027 Viaje", "2027-06-20 Viaje" → {fecha, nombre} o null. */
+/** "24/12 Nochebuena", "20/06/2027 Viaje", "2027-06-20 Viaje" → {fecha, nombre}; null si no es una fecha que exista. */
 function leerFecha_(txt) {
   txt = String(txt || '').trim();
+  let a, mes, dia, nombre;
   let m = txt.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(.+)$/);
-  if (m) return { fecha: m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2), nombre: m[4].trim().slice(0, 60) };
-  m = txt.match(/^(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?\s+(.+)$/);
-  if (!m) return null;
-  const mmdd = ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
-  return { fecha: m[3] ? m[3] + '-' + mmdd : mmdd, nombre: m[4].trim().slice(0, 60) };
+  if (m) { a = m[1]; mes = m[2]; dia = m[3]; nombre = m[4]; }
+  else {
+    m = txt.match(/^(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?\s+(.+)$/);
+    if (!m) return null;
+    a = m[3] || ''; mes = m[2]; dia = m[1]; nombre = m[4];
+  }
+  // sin año se prueba con uno bisiesto: el 29/02 existe
+  const d = new Date(Date.UTC(Number(a || 2028), mes - 1, dia));
+  if (d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== Number(dia)) return null;
+  return { fecha: (a ? a + '-' : '') + ('0' + mes).slice(-2) + '-' + ('0' + dia).slice(-2), nombre: nombre.trim().slice(0, 60) };
+}
+
+/** Agrega fechas (o cambia las que tengan el mismo nombre). Ninguna guardada sale para darle campo a otra: devuelve las que no cupieron. */
+function guardarFechas_(nuevas) {
+  let fs = leer_('FECHAS', FECHAS_INICIALES);
+  const sobran = [];
+  nuevas.forEach(f => {
+    const con = fs.filter(x => x.nombre.toLowerCase() !== f.nombre.toLowerCase()).concat([f]);
+    if (con.length <= MAX_FECHAS && cabe_(con)) fs = con;
+    else sobran.push(f);
+  });
+  escribir_('FECHAS', fs);
+  return sobran;
+}
+
+/** Deja en el panel un mensaje con lo que no se pudo guardar. */
+function avisarFechas_(sobran, imposibles) {
+  const partes = [];
+  if (sobran.length) partes.push('No cupieron ' + sobran.length + (sobran.length === 1 ? ' fecha: ' : ' fechas: ') + sobran.map(f => f.nombre).join(', '));
+  if (imposibles.length) partes.push('No existen (escribe día/mes): ' + imposibles.join(', '));
+  if (!partes.length) return;
+  console.warn('fechas: ' + partes.join('. '));
+  const ms = leer_('MENSAJES', []);
+  ms.unshift({ id: nuevoId_(), de: 'Panel', asunto: 'Fechas sin guardar', texto: partes.join('\n').slice(0, 600),
+               fecha: Utilities.formatDate(new Date(), ZONA, 'HH:mm') });
+  escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
 }
 
 // ------------------------------------------------------------------ configuración
@@ -950,20 +983,35 @@ function dkimDelRemitente_(auth, correo) {
   return false;
 }
 
-function textoLimpio_(m) {
+// Lo que el programa de correo pone solo: "Enviado desde mi iPhone", "Sent from Mail for Windows", "Obtener Outlook para Android".
+// Se quita únicamente si la línea entera es eso: cada palabra tiene que ser de esta lista.
+const FIRMA_APARATO_ = 'iphone|ipad|ipod|mac|macbook|imac|apple|watch|ios|android|windows|samsung|galaxy|huawei|honor|xiaomi|redmi|poco|' +
+  'motorola|moto|oppo|vivo|realme|oneplus|pixel|google|nokia|lg|sony|xperia|zte|tcl|infinix|tecno|blackberry|kindle|' +
+  'outlook|gmail|yahoo|hotmail|mail|correo|proton|spark|celular|m[oó]vil|tel[eé]fono|smartphone|tablet|dispositivo|computador|pc';
+const FIRMA_DETALLE_ = 'pro|max|mini|plus|ultra|air|note|lite|edge|fold|flip|neo|se|fe|phone|app|mobile|secure|email|electr[oó]nico|' +
+  'para|for|de|on|con|with|via|[a-z]?\\d+[a-z]*\\+?|[a-z]';
+const FIRMA_ = new RegExp('^[\\s*_]*(?:' +
+  '(?:enviad[oa]|sent)\\s+(?:desde|con|from|with|via)\\s+(?:(?:mi|my|el|la|un|una|the)\\s+)?(?:' + FIRMA_APARATO_ + ')' +
+    '(?:\\s+(?:' + FIRMA_APARATO_ + '|' + FIRMA_DETALLE_ + '))*' +
+  '|(?:obtener|obt[eé]n|obtenga|descargar|descarga|get)\\s+outlook\\s+(?:para|for)\\s+(?:ios|android|windows|mac)' +
+  ')[\\s*_.]*(?:<[^>]*>|\\(?https?:\\S+)?[\\s*_.]*$', 'i');
+
+/** Lo que escribió la persona: sin la respuesta citada, la firma ni los "[image: foto.jpg]" que Gmail pone por cada foto. */
+function textoCompleto_(m) {
   const lineas = [];
-  for (const ln of m.getPlainBody().split(/\r?\n/)) {
+  for (const ln of m.getPlainBody().replace(/\[(?:image|imagen|cid):[^\]]{0,300}\]/gi, '').split(/\r?\n/)) {
     if (/^>/.test(ln) || /^(El|On) .+(escribió|wrote):/.test(ln) || ln.trim() === '--') break;
-    lineas.push(ln.trimEnd());
+    if (!FIRMA_.test(ln)) lineas.push(ln.trimEnd());
   }
-  return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
+  return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function procesar_(m, yo) {
   const r = remitente_(m);
   if (!confiable_(m, r, yo)) { console.log('ignorado: ' + r.correo); return; }
   const asunto = m.getSubject().replace(/^(re|rv|fw|fwd):\s*/i, '').trim();
-  const texto = textoLimpio_(m);
+  // las listas (fechas y tareas) se leen completas; el texto de un mensaje se corta
+  const completo = textoCompleto_(m), texto = completo.slice(0, 600);
   const imagenes = m.getAttachments({ includeInlineImages: true })
     .filter(a => /^image\/(jpeg|png|gif|heic|heif|webp)$/i.test(a.getContentType()));
 
@@ -972,13 +1020,11 @@ function procesar_(m, yo) {
 
   // varias fechas de una vez: asunto "Cuentas" (o "Cumpleaños", "Fechas") y una por línea en el texto: "10/03 Cumpleaños de Ana"
   if (/^\s*(cuentas?(\s+regresivas?)?|fechas|cumplea(ñ|n)os)\s*:?\s*$/i.test(asunto) && texto) {
-    const nuevas = texto.split('\n').map(x => leerFecha_(x.replace(/^[\s\-*•]+/, ''))).filter(Boolean);
+    const lineas = completo.split('\n').map(x => x.replace(/^[\s\-*•]+/, '').trim());
+    const nuevas = lineas.map(leerFecha_).filter(Boolean);
     if (nuevas.length) {
-      conCandado_(() => {
-        let fs = leer_('FECHAS', FECHAS_INICIALES);
-        nuevas.forEach(f => { fs = fs.filter(x => x.nombre.toLowerCase() !== f.nombre.toLowerCase()); fs.push(f); });
-        escribir_('FECHAS', fs.slice(-20));
-      });
+      const imposibles = lineas.filter(x => /^\d{1,4}[\/-]\d/.test(x) && !leerFecha_(x));
+      conCandado_(() => avisarFechas_(guardarFechas_(nuevas), imposibles));
       return;
     }
   }
@@ -995,11 +1041,7 @@ function procesar_(m, yo) {
   if (mc) {
     const f = leerFecha_(mc[1]);
     if (f) {
-      conCandado_(() => {
-        const fs = leer_('FECHAS', FECHAS_INICIALES).filter(x => x.nombre.toLowerCase() !== f.nombre.toLowerCase());
-        fs.push(f);
-        escribir_('FECHAS', fs.slice(-20));
-      });
+      conCandado_(() => avisarFechas_(guardarFechas_([f]), []));
       return;
     }
   }
@@ -1025,7 +1067,7 @@ function procesar_(m, yo) {
       const enAsunto = dp >= 0 ? resto.slice(dp + 1) : (texto ? '' : resto);
       const para = personaEn_(cabeza);
       const ts = leer_('TAREAS', []), nuevas = [];
-      [enAsunto].concat(texto.split('\n')).forEach(x => {
+      [enAsunto].concat(completo.split('\n')).forEach(x => {
         x = x.replace(/^[\s\-*•]+/, '').trim();
         if (x && ts.length < MAX_TAREAS) {
           ts.push({ id: nuevoId_(), texto: x.slice(0, 120), hecha: false, para: para, de: r.nombre });
