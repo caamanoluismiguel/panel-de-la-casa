@@ -38,6 +38,9 @@ button{font-family:"Sans",sans-serif;background:none;border:0;color:inherit;padd
 #refresco{display:none}
 #hora{position:absolute;left:12px;top:50.5%;font-weight:600;font-size:104px;line-height:1;letter-spacing:-5px}
 #fecha{position:absolute;left:17px;top:71.5%;font-size:19px;font-weight:500;color:#5E5E66}
+/* cielo de esta noche: el próximo evento, en una línea discreta */
+#cielo{position:absolute;left:17px;right:7px;top:76.5%;font-size:14px;color:#8A8A93;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cuenta{position:absolute;left:14px;right:7px;bottom:44px;height:68px}
 .cc{float:left;width:48.5%;height:68px;margin-right:3%;background:#fff;border-radius:18px;padding:9px 13px;
   box-sizing:border-box;-webkit-box-sizing:border-box;overflow:hidden}
@@ -150,6 +153,9 @@ body.noche .eq .mas,body.noche .tarj .lin{color:#AEAEB2}
 #marco.reloj .img,#marco.reloj #marcotit,#marco.reloj .flecha{display:none}
 #marco.reloj #marcohora{left:0;right:0;bottom:auto;top:28%;text-align:center;font-size:150px;letter-spacing:-7px;color:#B3261E;text-shadow:none}
 #marco.reloj #marcofecha{display:block}
+#marcocielo{display:none;position:absolute;left:30px;right:30px;top:71%;text-align:center;font-size:17px;color:#5A1410;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#marco.reloj #marcocielo{display:block}
 
 
 /* ---------- botón de vista */
@@ -160,7 +166,7 @@ body.noche .eq .mas,body.noche .tarj .lin{color:#AEAEB2}
 body.grande #izq{width:62%}
 body.grande #lamina{height:auto;bottom:14px}
 body.grande #sombra{height:220px;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.5));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.5))}
-body.grande #pie,body.grande #cuenta,body.grande #disp{display:none}
+body.grande #pie,body.grande #cuenta,body.grande #disp,body.grande #cielo{display:none}
 body.grande #hora{top:auto;bottom:30px;left:30px;font-size:110px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.3)}
 body.grande #fecha{top:auto;bottom:146px;left:36px;color:#fff;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.4)}
 body.grande #dia{left:62%}
@@ -176,6 +182,7 @@ body.grande .col .e{font-size:11px}
   #lamina{right:14px;height:230px}
   #hora{top:254px;font-size:88px;letter-spacing:-4px}
   #fecha{top:350px}
+  #cielo{top:372px;right:auto;max-width:48%;font-size:13px}
   #disp{left:auto;right:14px;bottom:auto;top:354px;max-width:48%;text-align:right}
   #cuenta{right:14px;bottom:auto;top:388px;height:56px}
   .cc{height:56px;padding:7px 13px}
@@ -340,6 +347,7 @@ body.noche #wclave b{color:#F2F2F5}
   <div id="disp"></div>
   <div id="hora" class="ac">--:--</div>
   <div id="fecha"></div>
+  <div id="cielo"></div>
 </div>
 
 <div id="dia">
@@ -398,7 +406,7 @@ body.noche #wclave b{color:#F2F2F5}
 <div id="tempos"></div>
 <div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
-<div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
+<div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="marcocielo"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
 
 <script src="lib/qrcode.js"></script>
 <script>
@@ -468,6 +476,7 @@ function render(){
   for(i=0;i<cs.length;i++)ct.push('<div class="cc"><div class="num ac">'+(cs[i].dias==0?"Hoy":cs[i].dias==1?"Mañana":cs[i].dias+"<small>días</small>")+
     '</div><div class="lbl">'+(cs[i].dias>1?"para ":"")+esc(cs[i].nombre)+'</div></div>');
   $("cuenta").innerHTML=ct.join("");
+  pintarCielo();
 
   /* fotos */
   $("correo1").innerHTML=esc(D.alias||"el correo del panel");
@@ -776,6 +785,17 @@ function siguienteFoto(paso){
     },enMarco?0:500);
   });
 }
+/* ---------- cielo de esta noche: el servicio lo manda ya escrito (Cielo.gs); aquí solo se elige qué mostrar */
+function cieloProximo(){var ev=D&&D.cielo&&D.cielo.eventos||[],a=+new Date();
+  for(var i=0;i<ev.length;i++)if(ev[i].f>a)return ev[i];return null;}
+function cieloCuando(e){var d=local(new Date(e.t)),h=local(),
+  dd=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(h.getFullYear(),h.getMonth(),h.getDate()))/864e5);
+  return (dd<=0?"hoy":dd==1?"mañana":e.dia)+(e.hora?" "+e.hora:"");}
+var cieloMin=-1;
+function ponerCielo(id,h){if($(id).innerHTML!==h)$(id).innerHTML=h;}
+function pintarCielo(){var c=D&&D.cielo,e=c?cieloProximo():null,cerca=e&&e.t-(+new Date())<12*3600000;
+  ponerCielo("cielo",e?"Cielo: "+esc(cieloCuando(e))+" · "+esc(e.texto):"");
+  ponerCielo("marcocielo",c?esc(c.linea||"")+(cerca?" · "+esc(e.corto)+" "+esc(cieloCuando(e)):""):"");}
 function esNoche(){var h=local().getHours();return window.NOCHE||h>=21||h<6;}
 /* -1 = "el normal": con sensor de luz, según los lux del cuarto; sin sensor, el del sistema */
 var brilloPuesto=null;
@@ -823,6 +843,7 @@ function tic(){
   var d=local(),h=dos(d.getHours())+":"+dos(d.getMinutes());
   latido(d);
   $("hora").innerHTML=h;$("marcohora").innerHTML=h;$("marcofecha").innerHTML=$("fecha").innerHTML;
+  if(d.getMinutes()!==cieloMin){cieloMin=d.getMinutes();pintarCielo();}
   var dia=DIAS[d.getDay()];$("fecha").innerHTML=dia.charAt(0).toUpperCase()+dia.substr(1)+" "+d.getDate()+" de "+MESES[d.getMonth()];
   if(D&&D.verso){var vs=D.verso;
     $("verso").innerHTML=vs.texto?"“"+esc(vs.texto)+"”":esc(vs.tema);
@@ -914,6 +935,8 @@ function ejemplo(accion,params,fn){
     trm:{valor:3445.69,cambio:-13.74},accion:{nombre:"Netskope",precio:39.29,pct:9.02},
     verso:{cita:"Lucas 2:10-11",tema:"Les ha nacido un Salvador, que es Cristo",texto:""},
     cuentas:[{nombre:"Nochebuena",dias:5},{nombre:"Fin de año",dias:12}],
+    cielo:{linea:"Gibosa creciente 93 % · Saturno al suroeste (alto)",sol:"Amanece 5:58 a. m. · anochece 5:50 p. m.",
+      eventos:[{texto:"Estación espacial: del noroeste al sureste, 5 min, sube a 64° · nubes 30 %",corto:"Estación espacial",dia:"lun 21 dic",hora:"6:38 p. m.",t:+new Date()+3600000,f:+new Date()+3900000}]},
     personas:["Ana","Leo"],tareas:[{id:"a",texto:"Comprar pan para la cena",hecha:false,para:"Ana"},{id:"b",texto:"Llamar a la abuela",hecha:true,para:"Leo"},{id:"c",texto:"Preparar la clase del domingo",hecha:false,para:"Ambos"}],
     mensajes:location.hash.indexOf("nota")>=0?[{id:"m",de:"Ana",fecha:"14:02",asunto:"Llego tarde hoy",texto:"Empiecen a comer sin mí, voy saliendo de la reunión."}]:[],
     fotos:location.hash.indexOf("sinfotos")>=0?[]:[{id:"f1",titulo:"Navidad en familia"}]};
