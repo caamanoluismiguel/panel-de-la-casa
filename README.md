@@ -10,7 +10,7 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 
 ## Qué hace
 
-- **Tareas del día** para cada persona o para todos: se agregan tocando la pantalla o mandando un correo, se marcan con un toque y las terminadas se van solas al día siguiente. Borrar se puede deshacer.
+- **Tareas del día** para cada persona o para todos: se agregan tocando la pantalla o mandando un correo, se marcan con un toque y las terminadas se van solas al día siguiente. Borrar se puede deshacer. Si se va el internet no se pierden: la tarea queda con la nota "Por guardar" (aunque la tablet se reinicie) y se guarda sola cuando vuelve, sin repetirse.
 - **Mensajes y fotos por correo**: lo que se manda a una dirección del panel (por ejemplo `tucorreo+panel@gmail.com`) aparece en la tablet, con un tono suave. Las fotos rotan en un carrusel y se pueden ver en grande.
 - **Galería de dibujos de los niños**: se mandan por correo, quedan guardados para siempre en Drive (una carpeta por niño), el panel muestra cada dibujo nuevo en grande con su ficha de museo ("¡Nueva obra de Ana!") y en diciembre arma un libro del año con todos. Los niños no tienen que tocar la tablet.
 - **Versículo de la semana**: 53 citas centradas en Cristo; el texto de tu traducción favorita lo pegas en una hoja de Google.
@@ -24,8 +24,8 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó.
 - **Cuatro vistas**: horizontal o vertical (gira con la tablet) y "panel" o "foto grande".
 - **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
-- **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Solo le cree después de que haya visto luz una vez; mientras tanto, o si la tablet no lo da, la luz se mide con la cámara, como antes.
-- **Cámara como sensor** (sin guardar ni enviar imágenes): si alguien pasa, sale del protector; pasar la mano cambia de foto. Con sensor de luz, la cámara se apaga de noche y cuando el cuarto está oscuro.
+- **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Solo le cree después de que haya visto luz una vez, y le deja de creer si de día dice "oscuro" y la cámara ve luz un minuto seguido. Mientras tanto, o si la tablet no lo da, la luz se mide con la cámara, como antes.
+- **Cámara como sensor** (sin guardar ni enviar imágenes): si alguien pasa, sale del protector; pasar la mano cambia de foto. Con sensor de luz, la cámara se apaga de noche; de día sigue prendida para comprobar el sensor.
 - **Modo fiesta**: cuando una fecha de la cuenta regresiva llega a su día, el panel hace fiesta en pantalla completa: confeti, un sonido corto y las fotos del año. En Fin de año (31/12) hay cuenta de 10 segundos antes de medianoche y "¡Feliz 2027!"; las demás fechas (por ejemplo `Cumpleaños de Ana`) se celebran en la mañana, desde las 7, en cuanto hay luz, con "¡Feliz cumpleaños, Ana!". El sonido dura como mucho 30 s y nunca se repite, y si ningún celular de la familia está en el Wi‑Fi no suena (solo la animación). A los relojes les llega un toque. Las fotos del año pasan unos 3 minutos y el panel vuelve solo a lo normal; un toque o el botón atrás la cierran antes. Si suena un temporizador, sale encima de la fiesta y un toque lo calla. La fiesta no se le atraviesa a quien esté escribiendo o tenga una hoja abierta: empieza cuando termine (la cuenta de Fin de año sí sale siempre, a su hora).
 - **Fotos guardadas**: las fotos que salen del carrusel (más de 40) ya no van a la papelera: se mueven a la carpeta de Drive `Panel de la casa (fotos guardadas)`.
 - **Cuida la batería**: si pasa de 45 °C o Android la reporta dañada, aparece un aviso rojo en el panel y llega un toque a los relojes (máximo uno cada 6 horas).
@@ -125,7 +125,7 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Para | Haz esto |
 |---|---|
 | Agregar una tarea | toca **+ Agregar tarea**, o manda un correo con asunto `Tarea Ana: comprar pan` (o `Tarea: …` para todos; cada línea del cuerpo es otra tarea) |
-| Dejar un mensaje | manda un correo al alias; el asunto es el título. Las firmas automáticas ("Enviado desde mi iPhone", "Obtener Outlook para…") no salen en el panel |
+| Dejar un mensaje | manda un correo al alias; el asunto es el título. Las firmas automáticas ("Enviado desde mi iPhone", "Obtener Outlook para…") no salen en el panel; una firma con tu nombre y tu cargo sí, a menos que vaya después de una línea con `--` |
 | Mandar fotos | correo con las fotos adjuntas; el asunto es el pie de foto |
 | Guardar un dibujo de los niños | correo con asunto `dibujo Ana: El perro volador` y la foto del dibujo adjunta |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
@@ -173,6 +173,10 @@ El panel recuerda qué tareas se agregan y qué día. Si una tarea se agregó el
 - Aprende de las tareas agregadas en la tablet, desde el reloj o por correo. Necesita unas 3 semanas de uso para empezar a sugerir.
 - Qué se guarda: en la propiedad del script `TAREAS_HIST`, el texto de cada tarea, para quién era y la fecha; solo de las últimas 8 semanas (máximo 150, menos de 8,5 KB). Las sugerencias escondidas hoy van en `TAREAS_NO`. Todo queda en tu cuenta de Google; no se usa ninguna inteligencia artificial de afuera.
 - Para que olvide todo y aprenda de cero: en Apps Script, **Configuración del proyecto → Propiedades del script**, borra `TAREAS_HIST` (y `TAREAS_NO` si quieres).
+
+### Tareas sin confirmar
+
+La tablet le pone un id a cada tarea nueva. El script recuerda los últimos 300 en la propiedad `TAREAS_IDS`: si la respuesta se pierde y la tablet vuelve a mandar la tarea, no se repite, y si alguien ya la borró no vuelve. En la lista caben 40 tareas; si no hay campo, la fila lo dice y un toque vuelve a intentar.
 
 ## Galería de dibujos
 
@@ -226,13 +230,27 @@ En la consulta `datos`, la tablet recibe además:
 - Los correos sin resultado DMARC solo se aceptan si vienen firmados (DKIM) por el mismo dominio del remitente.
 - Google tiene un cupo diario de lecturas de propiedades (50.000 en una cuenta normal de Gmail): el script lee todas de una vez por consulta, y con el reloj de noche la tablet consulta cada 3 minutos en vez de cada 30 segundos.
 
+## Respaldo y vuelta atrás
+
+**Antes de publicar una versión nueva**, guarda en una carpeta fuera del repositorio:
+
+- El contenido de `Codigo.gs` y `Cielo.gs` que está en el editor de Apps Script, y el número de la versión publicada (**Implementar → Gestionar implementaciones**).
+- `data/panel.apk` y `data/version.json`.
+- `android/panel.keystore` y `android/.clave-keystore`. Sin esos dos archivos no se puede volver a actualizar la app sin desinstalarla.
+
+La app se construye solo en la carpeta original del proyecto: otra copia crea su propia llave y la tablet rechaza la actualización.
+
+**Para devolver el script:** pega los dos archivos guardados en el editor y guarda (la revisión del correo usa ese código); luego, en **Gestionar implementaciones → Editar**, escoge la versión anterior. Las tareas, los mensajes y las fotos se quedan. Si ya tenías más de 20 fechas, la versión anterior corta la lista cuando agregues otra.
+
+**Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Vuelve al código anterior (`git checkout main`, o el commit que servía) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
+
 ## Pruebas
 
 ```bash
 node --test pruebas/*.test.js    # Node 22 o más nuevo, sin instalar nada
 ```
 
-Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras y un reloj que se puede mover; no tocan tu cuenta ni la tablet. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
+Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras y un reloj que se puede mover; no tocan tu cuenta ni la tablet. `SCRIPT_VIEJO=carpeta APP_VIEJA=panel.html node --test pruebas/guardar.test.js` prueba la mezcla con una versión anterior. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
 
 ## Soporte de pared
 
