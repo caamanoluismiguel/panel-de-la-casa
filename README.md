@@ -24,12 +24,13 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó.
 - **Cuatro vistas**: horizontal o vertical (gira con la tablet) y "panel" o "foto grande".
 - **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
-- **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Si no lo da, la luz se mide con la cámara, como antes.
+- **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Solo le cree después de que haya visto luz una vez; mientras tanto, o si la tablet no lo da, la luz se mide con la cámara, como antes.
 - **Cámara como sensor** (sin guardar ni enviar imágenes): si alguien pasa, sale del protector; pasar la mano cambia de foto. Con sensor de luz, la cámara se apaga de noche y cuando el cuarto está oscuro.
-- **Modo fiesta**: cuando una fecha de la cuenta regresiva llega a su día, el panel hace fiesta en pantalla completa: confeti, un sonido corto y las fotos del año. En Fin de año (31/12) hay cuenta de 10 segundos antes de medianoche y "¡Feliz 2027!"; las demás fechas (por ejemplo `Cumpleaños de Ana`) se celebran en la mañana, desde las 7, en cuanto hay luz, con "¡Feliz cumpleaños, Ana!". El sonido dura como mucho 30 s y nunca se repite, y si ningún celular de la familia está en el Wi‑Fi no suena (solo la animación). A los relojes les llega un toque. Las fotos del año pasan unos 3 minutos y el panel vuelve solo a lo normal; un toque o el botón atrás la cierran antes.
+- **Modo fiesta**: cuando una fecha de la cuenta regresiva llega a su día, el panel hace fiesta en pantalla completa: confeti, un sonido corto y las fotos del año. En Fin de año (31/12) hay cuenta de 10 segundos antes de medianoche y "¡Feliz 2027!"; las demás fechas (por ejemplo `Cumpleaños de Ana`) se celebran en la mañana, desde las 7, en cuanto hay luz, con "¡Feliz cumpleaños, Ana!". El sonido dura como mucho 30 s y nunca se repite, y si ningún celular de la familia está en el Wi‑Fi no suena (solo la animación). A los relojes les llega un toque. Las fotos del año pasan unos 3 minutos y el panel vuelve solo a lo normal; un toque o el botón atrás la cierran antes. Si suena un temporizador, sale encima de la fiesta y un toque lo calla. La fiesta no se le atraviesa a quien esté escribiendo o tenga una hoja abierta: empieza cuando termine (la cuenta de Fin de año sí sale siempre, a su hora).
 - **Fotos guardadas**: las fotos que salen del carrusel (más de 40) ya no van a la papelera: se mueven a la carpeta de Drive `Panel de la casa (fotos guardadas)`.
 - **Cuida la batería**: si pasa de 45 °C o Android la reporta dañada, aparece un aviso rojo en el panel y llega un toque a los relojes (máximo uno cada 6 horas).
 - **No se queda pegada**: solo redibuja cuando los datos cambian, abre las fotos ya reducidas a la medida de la pantalla (1280 × 800), se recarga sola si la pantalla deja de responder, se rehace entera a las 3:30 a. m. y vuelve a abrirse si la app se cae.
+- **Teclado tranquilo**: en Android 4.0 cada dato que llega a la pantalla cierra el teclado. Mientras escribes, la app guarda lo que llega y lo entrega cuando terminas (o un minuto después de la última tecla).
 - **Se actualiza sola**: cuando hay una versión nueva aparece un aviso con un botón "Actualizar".
 
 ## Cómo funciona
@@ -124,11 +125,11 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Para | Haz esto |
 |---|---|
 | Agregar una tarea | toca **+ Agregar tarea**, o manda un correo con asunto `Tarea Ana: comprar pan` (o `Tarea: …` para todos; cada línea del cuerpo es otra tarea) |
-| Dejar un mensaje | manda un correo al alias; el asunto es el título |
+| Dejar un mensaje | manda un correo al alias; el asunto es el título. Las firmas automáticas ("Enviado desde mi iPhone", "Obtener Outlook para…") no salen en el panel |
 | Mandar fotos | correo con las fotos adjuntas; el asunto es el pie de foto |
 | Guardar un dibujo de los niños | correo con asunto `dibujo Ana: El perro volador` y la foto del dibujo adjunta |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
-| Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea: `10/03 Cumpleaños de Ana` |
+| Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea, día/mes: `10/03 Cumpleaños de Ana`. Caben unas 80; si alguna no cabe o no existe (como `12/25`), el panel te lo dice en un mensaje y las que ya estaban se quedan |
 | Marcar o desmarcar | toca la tarea |
 | Agregar una tarea sugerida | toca la fila gris (**+**); la **×** la esconde por hoy |
 | Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
@@ -192,7 +193,7 @@ Para que los dibujos de los niños no se pierdan, sin que ellos tengan que tocar
 - Cuando llega un dibujo, la tablet lo muestra en grande unos 2 minutos: "¡Nueva obra de Ana!" y su ficha (Ana · diciembre de 2026 · *El perro volador* · Dibujo sobre papel). Se va sola; un toque o el botón atrás la cierran antes. Se muestra una sola vez por dibujo, nunca con el reloj de noche ni con un temporizador sonando: si llegó de noche, aparece en la mañana (hasta 48 horas después de llegar).
 - En el carrusel de fotos y en el marco, más o menos una de cada cinco es un dibujo al azar, con su ficha en el pie.
 
-**El libro del año.** Desde el 1 de diciembre, una vez por año y por niño, el script arma en la carpeta del niño una presentación de Google "Dibujos de Ana 2026": portada y un dibujo por página, centrado, con título y fecha (máximo 100; si hay más, se escogen repartidos en el año). Lo revisa una vez al día y arma un libro por día. Para imprimirlo: ábrelo y **Archivo → Descargar → PDF**. Para rehacerlo (por ejemplo, con los dibujos que llegaron después), ejecuta `armarLibrosDibujos` desde el editor: rehace la misma presentación.
+**El libro del año.** Desde el 1 de diciembre, el script arma en la carpeta de cada niño una presentación de Google "Dibujos de Ana 2026": portada y un dibujo por página, centrado, con título y fecha (máximo 100; si hay más, se escogen repartidos en el año). Una vez al día revisa cada libro y, si cambió el número de dibujos, rehace la misma presentación. Del 1 al 7 de enero hace lo mismo con el libro del año que acaba de pasar, para que entren los dibujos de fin de diciembre. Lo que cambies a mano en la presentación se pierde cuando se rehace. Para imprimirlo: ábrelo y **Archivo → Descargar → PDF**. Para rehacerlo de una vez, ejecuta `armarLibrosDibujos` desde el editor.
 
 > **Permiso nuevo.** El libro usa Presentaciones de Google. Después de pegar esta versión de `Codigo.gs`, ejecuta `armarLibrosDibujos` una vez desde el editor y acepta el permiso nuevo; mientras no lo aceptes, Google puede detener la revisión automática del correo. Luego publica una versión nueva de la aplicación web.
 
@@ -224,6 +225,14 @@ En la consulta `datos`, la tablet recibe además:
 - La acción `foto` solo entrega imágenes de la lista de fotos, del índice de dibujos o de las carpetas de los niños; nunca otro archivo de tu Drive.
 - Los correos sin resultado DMARC solo se aceptan si vienen firmados (DKIM) por el mismo dominio del remitente.
 - Google tiene un cupo diario de lecturas de propiedades (50.000 en una cuenta normal de Gmail): el script lee todas de una vez por consulta, y con el reloj de noche la tablet consulta cada 3 minutos en vez de cada 30 segundos.
+
+## Pruebas
+
+```bash
+node --test pruebas/*.test.js    # Node 22 o más nuevo, sin instalar nada
+```
+
+Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras y un reloj que se puede mover; no tocan tu cuenta ni la tablet. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
 
 ## Soporte de pared
 
