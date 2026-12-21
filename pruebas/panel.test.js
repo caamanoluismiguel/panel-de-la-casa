@@ -59,7 +59,7 @@ for (const [que, abrir, cerrar] of [['escribiendo una tarea', 'agregar', 'cancel
     const p = panel('2026-12-24T06:59:50', { cuentas: HOY });
     p.toca(abrir); p.pasa(20);
     assert.ok(!p.seVe('fiesta'));
-    p.toca(cerrar); p.pasa(1);
+    p.toca(cerrar); p.hacer('go:inicio'); p.pasa(1);
     assert.ok(p.seVe('fiesta'));
   });
 }
@@ -115,7 +115,7 @@ test('cancelar, atrás, enviar el toque y cerrar su hoja también avisan', () =>
   const fin = que => { assert.equal(p.escribiendo.pop(), false, que); p.escribiendo.length = 0; };
   p.toca('agregar'); p.toca('cancelar'); fin('cancelar');
   p.toca('agregar'); p.g.atras(); fin('atrás');
-  p.toca('abrirToque'); p.$('toquetxt').focus(); p.$('toquetxt').value = 'hola'; p.toca('toqueEnviar'); fin('enviar');
+  p.toca('abrirToque'); p.hacer('para:0'); p.$('toquetxt').focus(); p.$('toquetxt').value = 'hola'; p.toca('toqueEnviar'); fin('enviar');
   p.toca('abrirToque'); p.$('toquetxt').focus(); p.toca('cerrarToque'); fin('cerrar');
   p.toca('abrirToque'); p.$('toquetxt').focus(); p.g.atras(); fin('atrás en la hoja');
 });

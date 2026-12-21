@@ -1,0 +1,97 @@
+/**
+ * Saca una imagen de cada pantalla, con datos inventados, a la medida de la tablet (853 × 533).
+ *   PLAYWRIGHT=carpeta/de/playwright node pruebas/capturas.js carpeta-de-salida [parte-del-nombre]
+ * Un navegador de hoy no prueba cómo se ve ni qué tan rápido va en el WebView de Android 4.0: eso se mira en la tablet.
+ */
+const path = require('node:path'), fs = require('node:fs');
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const PANEL = 'file://' + path.join(__dirname, '../android/assets/panel.html');
+const [salida, solo] = process.argv.slice(2);
+if (!salida) { console.error('Falta la carpeta de salida'); process.exit(1); }
+fs.mkdirSync(salida, { recursive: true });
+
+const FORMAS = { h: { width: 853, height: 533 }, v: { width: 533, height: 853 } };
+const DIA = '2026-12-21T10:42:00-05:00', NOCHE = '2026-12-21T21:30:00-05:00';
+const largo = 'Llevar al colegio la autorización firmada, las dos fotos y el dinero de la salida del viernes antes de las siete';
+/** nombre: [antes de cargar, después de cargar, hora, localStorage]. Se ejecutan dentro de la página. */
+const P = {
+  'inicio': [], 'inicio-tarde': [, , '2026-12-21T15:05:00-05:00'], 'inicio-atardecer': [, , '2026-12-21T18:40:00-05:00'], 'inicio-noche': [, , NOCHE],
+  'grande': [, , , { vista: 'grande' }], 'grande-noche': [, , NOCHE, { vista: 'grande' }],
+  'inicio-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }], 'grande-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }, , { vista: 'grande' }],
+  'inicio-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }], 'grande-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }, , , { vista: 'grande' }],
+  'primera-vez': [() => { EJ.red = false; }], 'primera-vez-grande': [() => { EJ.red = false; }, , , { vista: 'grande' }],
+  'sin-fotos': [() => { EJ.datos.fotos = []; EJ.datos.dibujos = { lista: [] }; }], 'sin-tareas': [() => { EJ.datos.tareas = []; EJ.datos.sugeridas = []; }, () => hacer('go:tareas')],
+  'inicio-largas': [() => { for (let i = 0; i < 9; i++) EJ.datos.tareas.unshift({ id: 'x' + i, texto: i % 2 ? '@@' : 'Tarea ' + i, para: i % 3 ? 'Ambos' : 'Tomás' }); }],
+  'grande-largas': [() => { for (let i = 0; i < 9; i++) EJ.datos.tareas.unshift({ id: 'x' + i, texto: i % 2 ? '@@' : 'Tarea ' + i, para: i % 3 ? 'Ambos' : 'Tomás' }); }, , , { vista: 'grande' }],
+  'tareas': [, () => hacer('go:tareas')], 'tareas-noche': [, () => hacer('go:tareas'), NOCHE],
+  'tareas-largas': [() => { for (let i = 0; i < 9; i++) EJ.datos.tareas.unshift({ id: 'x' + i, texto: i % 2 ? '@@' : 'Tarea ' + i, para: i % 3 ? 'Ambos' : 'Tomás' }); }, () => hacer('go:tareas')],
+  'tarea-tachada': [, () => hacer('tic:a2')], 'tarea-borrada': [, () => { hacer('go:tareas'); hacer('del:a2'); }],
+  'nueva': [, () => { hacer('go:nueva'); document.getElementById('nuevatxt').value = 'Llevar la flauta'; }], 'nueva-noche': [, () => hacer('go:nueva'), NOCHE],
+  'mensajes': [, () => hacer('go:mensajes')], 'mensajes-noche': [, () => hacer('go:mensajes'), NOCHE], 'mensaje': [, () => hacer('lee:cch000002')], 'mensaje-correo': [, () => hacer('lee:mm1')],
+  'mensajes-estados': [() => { EJ.mudo = { charla_enviar: 1 }; }, () => { ['cuenta', 'mal', 'espera', 'lleno', 'datos', 'duda'].forEach((e, i) => MSJ.push({ id: 'zz00000' + i, de: i % 2 ? 'Sara' : 'Ana', para: ['Leo'], texto: 'Mensaje ' + (i + 1), t: +new Date(), sale: +new Date() + 9e3, est: e, n: 1, sig: +new Date() + 9e4, via: 'charla', hasta: +new Date() + 18e5, previo: '¿Ya vienes?' })); hacer('go:mensajes'); }],
+  'escribir': [, () => hacer('escribir')], 'escribir-listo': [, () => { hacer('escribir'); hacer('para:2'); hacer('de:1'); }], 'escribir-papa': [, () => { hacer('escribir'); hacer('para:0'); hacer('de:0'); }],
+  'escribir-espera': [, () => { hacer('escribir'); hacer('para:1'); hacer('de:1'); }], 'escribir-aviso': [, () => { hacer('escribir'); hacer('para:1'); hacer('de:0'); }],
+  'enviando': [, () => { hacer('escribir'); hacer('para:0'); hacer('de:0'); hacer('frase:0'); }],
+  'fotos': [, () => hacer('go:fotos')], 'fotos-noche': [, () => hacer('go:fotos'), NOCHE], 'dibujos': [, () => { hacer('go:fotos'); hacer('album:d'); }], 'ver-foto': [, () => { hacer('go:fotos'); hacer('ver:f1'); }], 'ver-dibujo': [, () => { hacer('go:fotos'); hacer('ver:d1'); }],
+  'casa': [, () => hacer('go:casa')], 'casa-noche': [, () => hacer('go:casa'), NOCHE],
+  'aspiradora': [, () => hacer('go:aspiradora')], 'aspiradora-noche': [, () => hacer('go:aspiradora'), NOCHE], 'aspiradora-cuenta': [, () => { hacer('go:aspiradora'); hacer('asp:limpiar'); }],
+  'aspiradora-limpiando': [() => { EJ.asp = { codigo: 2, estado: 'Limpiando', m2: 14, minutos: 18, bateria: 81, carga: 1, filtro: 62, cepillo: 40, falla: '', potencia: 2 }; }, () => hacer('go:aspiradora')],
+  'aspiradora-problema': [() => { EJ.asp = { codigo: 4, estado: 'Problema', m2: 4, minutos: 8, bateria: 71, carga: 1, filtro: 62, cepillo: 40, falla: 'Cepillo atascado', potencia: 1 }; }, () => hacer('go:aspiradora')],
+  'aspiradora-muda': [() => { EJ.asp = null; }, () => hacer('go:aspiradora')], 'aspiradora-esperando': [, () => { hacer('go:aspiradora'); EJ.mudo = { aspiradora: 1 }; hacer('asp:encontrar'); }],
+  'tiempo': [, () => { hacer('go:tiempo'); hacer('pon:10'); hacer('tnombre:1'); hacer('pon:30'); ocultarAviso(); }], 'tiempo-noche': [, () => hacer('go:tiempo'), NOCHE], 'sonando': [, () => sonarTempo({ n: 'Arroz', min: 15 })],
+  'wifi': [, () => { hacer('go:wifi'); hacer('eq:6'); }], 'wifi-noche': [, () => hacer('go:wifi'), NOCHE], 'invitados': [, () => hacer('go:invitados')], 'invitados-noche': [, () => hacer('go:invitados'), NOCHE],
+  'cielo': [, () => hacer('go:cielo')], 'cielo-noche': [, () => hacer('go:cielo'), NOCHE], 'fechas': [, () => hacer('go:fechas')], 'fechas-noche': [, () => hacer('go:fechas'), NOCHE], 'versiculo': [, () => hacer('go:versiculo')],
+  'ajustes': [, () => hacer('go:ajustes')], 'ajustes-noche': [, () => hacer('go:ajustes'), NOCHE], 'ajustes-version': [() => { EJ.version = { codigo: 9, nombre: '2026-12-21 10:00' }; }, () => hacer('go:ajustes')],
+  'ajustes-bajando': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'bajando', pct: 42, codigo: 9, nombre: '2026-12-21 10:00' }); }], 'ajustes-lista': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'lista', codigo: 9, nombre: '2026-12-21 10:00' }); }],
+  'ajustes-error': [, () => { hacer('go:ajustes'); versionEstado({ fase: 'error', error: 'No hay espacio en la tablet: faltan 3 MB', pagina: true }); }],
+  'franja-equipo': [], 'franja-version': [() => { EJ.version = { codigo: 9, nombre: '2026-12-21 10:00' }; }, () => { EQNUEVO = ''; pintar(); }],
+  'franja-bateria': [, () => { BAT.mal = true; BAT.txt = 'La tablet está a 46,2 °C. Desconéctala y revisa que no esté abombada.'; pintar(); }],
+  'sin-conexion': [, () => { EJ.red = false; CONEX.fallas = 3; CONEX.bien -= 6e5; pintar(); }], 'script-viejo': [() => { delete EJ.datos.api; delete EJ.datos.ninos; delete EJ.datos.charla; }, () => { hacer('escribir'); hacer('para:0'); }],
+  'marco-foto': [, () => entrarMarco(), , { vista: 'grande' }], 'marco-lejos': [, () => entrarMarco()], 'marco-lejos-calmado': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }, () => entrarMarco()], 'marco-noche': [, () => entrarMarco(), NOCHE],
+  'obra': [() => { EJ.datos.dibujos.nuevo = { id: 'd1', titulo: 'Un dinosaurio en bicicleta', nino: 'Tomás', fecha: '2026-11-02', tecnica: 'Colores sobre papel' }; }],
+  'fiesta': [() => { EJ.datos.cuentas[0] = { nombre: 'Cumpleaños de Sara', dias: 0 }; }], 'fiesta-cuenta': [() => { EJ.datos.cuentas = [{ nombre: 'Fin de año', dias: 0 }]; }, , '2026-12-31T23:59:50-05:00'],
+};
+
+(async () => {
+  const nav = await chromium.launch(), fallas = [];
+  const una = async (nombre, forma) => {
+    const [antes, despues, cuando, guardado] = P[nombre], arch = forma + '-' + nombre;
+    const c = await nav.newContext({ viewport: FORMAS[forma], deviceScaleFactor: 1.5, hasTouch: true, timezoneId: 'America/Bogota', locale: 'es-CO' });
+    const pag = await c.newPage();
+    pag.on('pageerror', e => fallas.push(arch + ': ' + e.message));
+    await pag.clock.install({ time: new Date(cuando || DIA) });
+    const g = Object.assign({}, nombre === 'franja-equipo' ? {} : { avisados: '{"aa:bb:cc:00:00:07":1}' }, guardado);
+    await pag.addInitScript(g => { for (const k in g) localStorage.setItem(k, g[k]); }, g);
+    const texto = f => f ? '(' + f.toString().split('@@').join(largo) + ')();' : '';
+    // los datos de ejemplo van antes del código de la página, que los pide apenas arranca
+    await pag.route('**/lib/qrcode.js', async r => r.fulfill({ contentType: 'text/javascript', body:
+      fs.readFileSync(path.join(__dirname, '../android/assets/lib/qrcode.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'ejemplo.js'), 'utf8') + '\n' + texto(antes) }));
+    await pag.goto(PANEL);
+    await pag.clock.runFor(1500);
+    if (despues) { await pag.evaluate(texto(despues)); await pag.clock.runFor(300); }
+    await pag.waitForTimeout(60);
+    // nada se sale de lado, ni hay botones de menos de 52 px, ni textos cortados en los botones
+    const mal = await pag.evaluate(() => {
+      const r = [], W = innerWidth, H = innerHeight;
+      document.querySelectorAll('[data-a]').forEach(e => {
+        const b = e.getBoundingClientRect(); if (!b.width) return;
+        const n = (e.textContent || e.id).trim().slice(0, 30);
+        if (b.height < 51.5 || b.width < 51.5) r.push('chico ' + Math.round(b.width) + '×' + Math.round(b.height) + ' ' + n);
+        if (b.right > W + 1 || b.left < -1) r.push('se sale ' + n);
+        if (e.className.split(' ').indexOf('b') >= 0 && e.scrollWidth > e.clientWidth + 1) r.push('cortado ' + n);
+      });
+      const l = document.getElementById('lista'), h = document.getElementById('hoy').getBoundingClientRect();
+      if (h.height && l.getBoundingClientRect().bottom > h.bottom) r.push('la lista no cabe');
+      return r;
+    });
+    mal.forEach(m => fallas.push(arch + ': ' + m));
+    await pag.screenshot({ path: path.join(salida, arch + '.png') });
+    await c.close();
+  };
+  const cola = [];
+  for (const n in P) for (const f in FORMAS) if (!solo || (f + '-' + n).includes(solo)) cola.push([n, f]);
+  const total = cola.length;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (cola.length) { const [n, f] = cola.shift(); await una(n, f).catch(e => fallas.push(f + '-' + n + ': ' + e.message)); } }));
+  await nav.close();
+  console.log(total + ' imágenes en ' + salida + (fallas.length ? '\n' + fallas.join('\n') : '\nSin problemas'));
+})();
