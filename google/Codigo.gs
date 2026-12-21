@@ -233,8 +233,25 @@ function doGet(e) {
         if (t && ts.length < MAX_TAREAS) {
           ts.push({ id: nuevoId_(), texto: t, hecha: false, para: paraQuien_(p.para), de: quien });
           if (!cabe_(ts)) ts.pop();   // la lista llegó al tope de Google: no se agrega
+          else anotarHist_([ts[ts.length - 1]]);
         }
       }));
+      // tareas que se aprenden: "+" agrega la sugerida, "×" la esconde por hoy
+      case 'sugerida_aceptar': return json_(cambiarTareas_(ts => {
+        const s = sugeridas_(ts).find(x => x.id === String(p.id || ''));
+        if (s && ts.length < MAX_TAREAS) {
+          ts.push({ id: nuevoId_(), texto: s.texto, hecha: false, para: s.para, de: quien });
+          if (!cabe_(ts)) ts.pop();
+          else anotarHist_([ts[ts.length - 1]]);
+        }
+      }));
+      case 'sugerida_descartar': conCandado_(() => {
+        const dia = hoy_(), id = String(p.id || '').slice(0, 20);
+        const no = leer_('TAREAS_NO', {});
+        const ids = no.dia === dia ? (no.ids || []) : [];
+        if (id && ids.indexOf(id) < 0) ids.push(id);
+        escribir_('TAREAS_NO', { dia: dia, ids: ids.slice(-20) });
+      }); return json_(datos_());
       case 'tarea_marcar': return json_(cambiarTareas_(ts => ts.forEach(t => {
         if (t.id === p.id) { t.hecha = !t.hecha; t.dia = hoy_(); t.por = quien; }
       })));
@@ -327,10 +344,88 @@ function cambiarTareas_(fn) {
   return datos_();
 }
 
+// ------------------------------------------------------------------ tareas que se aprenden
+// Cada tarea que se agrega queda en TAREAS_HIST como [texto, para, fecha]. Si una tarea se agregó
+// el mismo día de la semana en al menos 3 de las últimas 5 semanas, ese día el panel la sugiere en gris.
+// Para que vuelva a aprender de cero: borrar la propiedad TAREAS_HIST.
+const HIST_DIAS = 56, HIST_MAX = 150, MAX_SUGERIDAS = 2;
+const DIAS_PLURAL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+
+/** Para comparar: minúsculas, sin espacios de más; las tildes se dejan. */
+function claveTarea_(t) { return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function idSugerida_(clave) {   // corto y estable, para que la tablet lo devuelva
+  let h = 5381;
+  for (let i = 0; i < clave.length; i++) h = ((h * 33) ^ clave.charCodeAt(i)) >>> 0;
+  return 's' + h.toString(36);
+}
+/** 'yyyy-MM-dd' + n días (la fecha ya está en la zona de la casa). */
+function sumarDias_(fecha, n) {
+  const d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const diaSemana_ = fecha => new Date(fecha + 'T12:00:00Z').getUTCDay();
+
+/** Anota tareas recién agregadas ({texto, para}). Se llama dentro del candado; si falla, la tarea igual se guarda. */
+function anotarHist_(tareas) {
+  try { anotar_(tareas); } catch (e) { console.warn('historial: ' + e); }
+}
+function anotar_(tareas) {
+  const dia = hoy_(), desde = sumarDias_(dia, -HIST_DIAS);
+  let hs = leer_('TAREAS_HIST', []);
+  hs = (Array.isArray(hs) ? hs : []).filter(h => Array.isArray(h) && h[2] >= desde);   // si se dañó, empieza de nuevo
+  tareas.forEach(t => {
+    const texto = String(t.texto || '').replace(/\s+/g, ' ').trim().slice(0, 120), k = claveTarea_(texto);
+    if (!k || hs.some(h => h[2] === dia && claveTarea_(h[0]) === k)) return;   // una vez por día basta
+    hs.push([texto, t.para || 'Ambos', dia]);
+  });
+  hs = hs.slice(-HIST_MAX);
+  while (hs.length && !cabe_(hs)) hs.shift();
+  escribir_('TAREAS_HIST', hs);
+}
+
+/** Hasta 2 tareas que la casa suele agregar el día de hoy y que todavía no están en la lista. */
+function sugeridas_(tareas) {
+  const hs = leer_('TAREAS_HIST', []);
+  if (!Array.isArray(hs) || !hs.length) return [];
+  const dia = hoy_(), sem = diaSemana_(dia);
+  const semanas = [1, 2, 3, 4, 5].map(n => sumarDias_(dia, -7 * n));
+  const semana = [1, 2, 3, 4, 5, 6, 7].map(n => sumarDias_(dia, -n));
+  const no = leer_('TAREAS_NO', {});
+  const descartadas = no.dia === dia ? (no.ids || []) : [];
+  const yaEstan = {};
+  (tareas || []).forEach(t => { yaEstan[claveTarea_(t.texto)] = true; });
+  hs.forEach(h => { if (h[2] === dia) yaEstan[claveTarea_(h[0])] = true; });   // agregada hoy y borrada: no insistir
+  const grupos = {};
+  hs.forEach(h => {
+    const k = claveTarea_(h[0]);
+    const g = grupos[k] || (grupos[k] = { texto: h[0], fechas: {}, semana: {}, para: {}, ultima: '' });
+    if (semanas.indexOf(h[2]) >= 0) {
+      g.fechas[h[2]] = true;
+      g.para[h[1]] = (g.para[h[1]] || 0) + 1;
+    }
+    if (semana.indexOf(h[2]) >= 0) g.semana[h[2]] = true;
+    if (h[2] >= g.ultima) { g.ultima = h[2]; g.texto = h[0]; }   // se muestra como se escribió la última vez
+  });
+  return Object.keys(grupos).map(k => {
+    const g = grupos[k], n = Object.keys(g.fechas).length;
+    const para = Object.keys(g.para).sort((a, b) => g.para[b] - g.para[a])[0] || 'Ambos';
+    const diario = Object.keys(g.semana).length >= 5;
+    return { id: idSugerida_(k), texto: g.texto, para: paraQuien_(para), n: n, ultima: g.ultima,
+             razon: diario ? 'casi todos los días' : (n === 5 ? 'todos los ' : 'casi todos los ') + DIAS_PLURAL[sem] };
+  })
+    .filter(s => s.n >= 3 && !yaEstan[claveTarea_(s.texto)] && descartadas.indexOf(s.id) < 0)
+    .sort((a, b) => b.n - a.n || (a.ultima < b.ultima ? 1 : -1))
+    .slice(0, MAX_SUGERIDAS)
+    .map(s => ({ id: s.id, texto: s.texto, para: s.para, razon: s.razon }));
+}
+
 function datos_() {
   const dia = hoy_();
   // las tareas tachadas se van al día siguiente
   const tareas = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
+  let sugeridas = [];
+  try { sugeridas = sugeridas_(tareas); } catch (e) { console.warn('sugeridas: ' + e); }
   return {
     actualizado: new Date().toISOString(),
     alias: alias_(),
@@ -341,6 +436,7 @@ function datos_() {
     verso: conCache_('verso', 30 * 60, verso_),
     cuentas: cuentas_(),
     tareas: tareas,
+    sugeridas: sugeridas,
     mensajes: leer_('MENSAJES', []),
     fotos: leer_('FOTOS', []),
   };
@@ -560,15 +656,17 @@ function procesar_(m, yo) {
       // sin dos puntos: si hay texto, las tareas son las líneas del texto; si no, el resto del asunto
       const enAsunto = dp >= 0 ? resto.slice(dp + 1) : (texto ? '' : resto);
       const para = personaEn_(cabeza);
-      const ts = leer_('TAREAS', []);
+      const ts = leer_('TAREAS', []), nuevas = [];
       [enAsunto].concat(texto.split('\n')).forEach(x => {
         x = x.replace(/^[\s\-*•]+/, '').trim();
         if (x && ts.length < MAX_TAREAS) {
           ts.push({ id: nuevoId_(), texto: x.slice(0, 120), hecha: false, para: para, de: r.nombre });
           if (!cabe_(ts)) ts.pop();   // la lista llegó al tope de Google: no se agrega
+          else nuevas.push(ts[ts.length - 1]);
         }
       });
       escribir_('TAREAS', ts);
+      if (nuevas.length) anotarHist_(nuevas);
       return;
     }
     // un correo con fotos y sin texto solo agrega fotos; el asunto queda como pie de foto
