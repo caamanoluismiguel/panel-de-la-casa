@@ -48,11 +48,32 @@ public class MainActivity extends Activity {
     private String errorTls = "";
     private Aspiradora aspiradora;
     private android.media.Ringtone alarma;
+    private Luz luz;
+    private volatile boolean quiereCamara = true;   // la pantalla la apaga de noche si hay sensor de luz
+    private boolean alFrente;
+
+    // vigilante: la pantalla avisa cada ~15 s; si deja de hacerlo, se recarga
+    private volatile long ultimoLatido = System.currentTimeMillis();
+    private int recargas;
+    private static final long SIN_LATIDO_MS = 3 * 60 * 1000;
+    private final Runnable vigilante = new Runnable() {
+        public void run() {
+            if (!alFrente) return;
+            long quieta = System.currentTimeMillis() - ultimoLatido;
+            if (quieta > SIN_LATIDO_MS) {
+                ultimoLatido = System.currentTimeMillis();
+                if (recargas++ < 1) web.reload();   // primero se recarga la página
+                else recreate();                   // si vuelve a quedarse quieta, se rehace todo
+            }
+            ui.postDelayed(this, 60 * 1000);
+        }
+    };
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        reabrirSiFalla();
         borrarFotosViejas();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
@@ -62,6 +83,15 @@ public class MainActivity extends Activity {
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         prefs = getSharedPreferences("panel", MODE_PRIVATE);
         prepararTls();
+        luz = new Luz(this, new Luz.Aviso() {
+            public void luz(final float lux) {
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (web != null) web.loadUrl("javascript:window.luzSensor&&luzSensor(" + Math.round(lux * 10) / 10f + ")");
+                    }
+                });
+            }
+        });
 
         web = new WebView(this);
         web.setBackgroundColor(0xFFE8EBE4);
@@ -176,7 +206,11 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Batería: "nivel,conectada" (por ejemplo "87,1"). */
+        /**
+         * Batería: "nivel,conectada,temperatura,salud" (por ejemplo "87,1,31.5,2").
+         * Temperatura en grados (Android la da en décimas; -1 si no la da).
+         * Salud según Android: 2 buena, 3 recalentada, 4 dañada, 5 sobrevoltaje, 6 falla, 7 fría, 1 no se sabe.
+         */
         @JavascriptInterface
         public String bateria() {
             android.content.Intent i = registerReceiver(null,
@@ -185,7 +219,45 @@ public class MainActivity extends Activity {
             int nivel = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
             int escala = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
             int enchufe = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
-            return Math.round(nivel * 100f / Math.max(1, escala)) + "," + (enchufe != 0 ? 1 : 0);
+            int temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            int salud = i.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, 1);
+            return Math.round(nivel * 100f / Math.max(1, escala)) + "," + (enchufe != 0 ? 1 : 0) + ","
+                    + (temp == Integer.MIN_VALUE ? "-1" : String.valueOf(temp / 10f)) + "," + salud;
+        }
+
+        /** ¿La tablet le da el sensor de luz a la app? Si no, la luz se mide con la cámara. */
+        @JavascriptInterface
+        public boolean hayLuz() {
+            return luz != null && luz.hay();
+        }
+
+        /** La pantalla decide si la cámara hace falta (de noche, con sensor de luz, no). */
+        @JavascriptInterface
+        public void camaraActiva(final boolean si) {
+            ui.post(new Runnable() {
+                public void run() {
+                    if (quiereCamara == si) return;
+                    quiereCamara = si;
+                    if (camara == null) return;
+                    if (si && alFrente) camara.abrir();
+                    else if (!si) camara.cerrar();
+                }
+            });
+        }
+
+        /** La pantalla sigue viva. */
+        @JavascriptInterface
+        public void latido() {
+            ultimoLatido = System.currentTimeMillis();
+            recargas = 0;
+        }
+
+        /** Reinicio de madrugada: se rehace la pantalla entera para soltar la memoria del navegador. */
+        @JavascriptInterface
+        public void reiniciar() {
+            ui.post(new Runnable() {
+                public void run() { recreate(); }
+            });
         }
 
         /** Brillo de la pantalla: 0..1, o -1 para volver al del sistema. */
@@ -254,6 +326,7 @@ public class MainActivity extends Activity {
     private void responder(final String cb, final boolean ok, final String txt) {
         ui.post(new Runnable() {
             public void run() {
+                if (web == null) return;   // la pantalla se está rehaciendo
                 web.loadUrl("javascript:__resp(" + JSONObject.quote(cb) + "," + ok + ","
                         + JSONObject.quote(txt == null ? "" : txt) + ")");
             }
@@ -326,10 +399,21 @@ public class MainActivity extends Activity {
         dir.mkdirs();
         File f = new File(dir, seguro + ".jpg");
         byte[] datos = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT);
+        // primero solo las medidas; luego se abre ya reducida, para no llenar la memoria con la foto entera
+        android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options();
+        op.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeByteArray(datos, 0, datos.length, op);
+        op.inJustDecodeBounds = false;
+        op.inSampleSize = muestreo(op.outWidth, op.outHeight);
+        op.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+        android.graphics.Bitmap bmp = op.outWidth > 0
+                ? android.graphics.BitmapFactory.decodeByteArray(datos, 0, datos.length, op) : null;
         FileOutputStream out = new FileOutputStream(f);
-        android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(datos, 0, datos.length);
         if (bmp != null) {
-            reducir(bmp).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out);
+            android.graphics.Bitmap chica = reducir(bmp);
+            chica.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
+            if (chica != bmp) chica.recycle();
+            bmp.recycle();
         } else {
             out.write(datos);
         }
@@ -338,12 +422,23 @@ public class MainActivity extends Activity {
         return new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString();
     }
 
-    /** Gris en 16 tonos con tramado Floyd–Steinberg, como una pantalla de tinta. */
-    /** Las fotos van a color; solo se reducen para que la tablet vieja no se quede sin memoria. */
+    /** La pantalla de la Kindle Fire HD 7" mide 1280 x 800: más grande no se ve mejor, solo gasta memoria. */
+    private static final int LADO_LARGO = 1280, LADO_CORTO = 800;
+
+    /** Cuánto achicar al abrir (potencia de 2), sin quedar por debajo de la pantalla. */
+    private static int muestreo(int w, int h) {
+        int n = 1;
+        if (w <= 0 || h <= 0) return n;
+        int largo = Math.max(w, h), corto = Math.min(w, h);
+        while (largo / (n * 2) >= LADO_LARGO && corto / (n * 2) >= LADO_CORTO) n *= 2;
+        return n;
+    }
+
+    /** Las fotos van a color; se ajustan a la medida de la pantalla para que la tablet vieja no se quede sin memoria. */
     private static android.graphics.Bitmap reducir(android.graphics.Bitmap src) {
-        int w = src.getWidth(), h = src.getHeight(), m = Math.max(w, h);
-        if (m <= 1024) return src;
-        float k = 1024f / m;
+        int w = src.getWidth(), h = src.getHeight();
+        float k = Math.min((float) LADO_LARGO / Math.max(w, h), (float) LADO_CORTO / Math.min(w, h));
+        if (k >= 1f) return src;
         return android.graphics.Bitmap.createScaledBitmap(src, Math.round(w * k), Math.round(h * k), true);
     }
 
@@ -413,24 +508,67 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        alFrente = true;
         ocultarBarras();
+        if (luz != null) luz.abrir();
+        ultimoLatido = System.currentTimeMillis();
+        ui.removeCallbacks(vigilante);
+        ui.postDelayed(vigilante, 60 * 1000);
         if (camara == null) camara = new Camara(new Camara.Aviso() {
             public void camara(final String tipo, final String valor) {
                 ui.post(new Runnable() {
                     public void run() {
+                        if (web == null) return;
                         web.loadUrl("javascript:window.camara&&camara(" + JSONObject.quote(tipo) + ","
                                 + JSONObject.quote(valor) + ")");
                     }
                 });
             }
         });
-        camara.abrir();
+        if (quiereCamara) camara.abrir();
     }
 
     @Override
     protected void onPause() {
+        alFrente = false;
+        ui.removeCallbacks(vigilante);
         if (camara != null) camara.cerrar();   // la cámara se suelta siempre que la app no está al frente
+        if (luz != null) luz.cerrar();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacks(vigilante);
+        hilos.shutdownNow();
+        if (alarma != null) { try { alarma.stop(); } catch (Throwable t) { } alarma = null; }
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+
+    /** Si la app se cae por un error, se vuelve a abrir sola a los pocos segundos. */
+    private void reabrirSiFalla() {
+        final Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
+        if (antes instanceof Reabrir) return;
+        Thread.setDefaultUncaughtExceptionHandler(new Reabrir(getApplicationContext(), antes));
+    }
+
+    private static final class Reabrir implements Thread.UncaughtExceptionHandler {
+        private final android.content.Context c;
+        private final Thread.UncaughtExceptionHandler antes;
+        Reabrir(android.content.Context c, Thread.UncaughtExceptionHandler antes) { this.c = c; this.antes = antes; }
+        public void uncaughtException(Thread t, Throwable e) {
+            try {
+                android.content.Intent i = new android.content.Intent(c, MainActivity.class);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, 0, i,
+                        android.app.PendingIntent.FLAG_CANCEL_CURRENT);
+                ((android.app.AlarmManager) c.getSystemService(android.content.Context.ALARM_SERVICE))
+                        .set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 4000, pi);
+            } catch (Throwable ignorar) { }
+            if (antes != null) antes.uncaughtException(t, e);
+            else System.exit(2);
+        }
     }
 
     @Override

@@ -223,6 +223,10 @@ body.grande .col .e{font-size:11px}
 #nuevoVer{float:right;font-size:15px;font-weight:700;color:#fff;background:#FF453A;border-radius:15px;padding:0 14px;line-height:30px;margin-left:8px}
 #nuevoListo{float:right;font-size:15px;font-weight:600;color:#AEAEB2;line-height:30px}
 @media (orientation:portrait){#nuevoWifi{width:380px;margin-left:-190px}}
+#bateriaAviso{display:none;position:absolute;left:50%;bottom:14px;width:470px;margin-left:-235px;z-index:32;
+  background:#FF453A;color:#fff;border-radius:16px;padding:12px 16px;box-sizing:border-box;-webkit-box-sizing:border-box;font-size:15px;line-height:22px;font-weight:600}
+#bateriaListo{float:right;font-size:15px;font-weight:700;color:#fff;line-height:22px;margin-left:10px}
+@media (orientation:portrait){#bateriaAviso{width:380px;margin-left:-190px}}
 .eq .abrir{float:right;font-size:14px;font-weight:600;color:#fff;border-radius:14px;padding:0 12px;line-height:28px;margin-top:3px}
 
 /* ---------- noche */
@@ -355,6 +359,7 @@ body.noche #wclave b{color:#F2F2F5}
   </div>
 </div>
 
+<div id="bateriaAviso"><button id="bateriaListo">Listo</button><span id="bateriaTxt"></span></div>
 <div id="nuevoWifi"><button id="nuevoVer">Ver</button><button id="nuevoListo">Listo</button><span id="nuevoTxt"></span></div>
 <div id="nuevaver">Hay una versión nueva del panel<button id="actualizar">Actualizar</button><button id="luego">Más tarde</button></div>
 <div id="aviso"><span id="avisotxt"></span><button id="deshacer">Deshacer</button></div>
@@ -489,13 +494,29 @@ function avisar(t,sinDeshacer){$("avisotxt").innerHTML=esc(t);$("deshacer").styl
 function ocultarAviso(){$("aviso").style.display="none";}
 function deshacer(){clearTimeout(tBorrar);if(borrada){D.tareas.splice(borrada.i,0,borrada.t);borrada=null;render();}ocultarAviso();}
 /* ---------- cámara como sensor: luz del cuarto, alguien pasa, gesto de la mano */
-var CAM={ok:null,luz:-1,oscuro:false,err:""};
+var CAM={ok:null,luz:-1,oscuro:false,err:"",activa:true};
 function modoReloj(){return esNoche()||CAM.oscuro;}
+/* sensor de luz de la tablet: si Fire OS lo entrega, la cámara no hace falta para saber si apagaron la luz */
+var LUZ={sensor:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),lux:-1};
+function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;
+  if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
+  if(!CAM.oscuro&&antes&&enMarco&&$("marco").className=="reloj"){salirMarco();}}
+window.luzSensor=function(lux){
+  if(lux<0){LUZ.sensor=false;revisarCamara();return;}   /* no hay sensor: sigue la cámara */
+  LUZ.sensor=true;LUZ.lux=lux;
+  if(!CAM.oscuro&&lux<5)cuartoOscuro(true);              /* apagaron la luz (umbral por ajustar en la tablet) */
+  else if(CAM.oscuro&&lux>15)cuartoOscuro(false);        /* la prendieron */
+  if(!enMarco&&!SONANDO)brillo(-1);                      /* el brillo sigue la luz del cuarto */
+  revisarCamara();};
+/* la cámara solo queda prendida de día y con luz; sin sensor de luz, siempre (mide la luz) */
+function revisarCamara(){var quiere=!LUZ.sensor||!modoReloj();
+  if(quiere!==CAM.activa){CAM.activa=quiere;if(window.Panel&&Panel.camaraActiva)Panel.camaraActiva(quiere);}}
 window.camara=function(tipo,v){
   var ahora=+new Date();
   if(tipo=="error"){CAM.ok=false;CAM.err=v;return;}
   CAM.ok=true;
   if(tipo=="luz"){CAM.luz=+v;
+    if(LUZ.sensor)return;                                   /* manda el sensor de luz */
     var antes=CAM.oscuro;
     if(!CAM.oscuro&&CAM.luz<18)CAM.oscuro=true;            /* apagaron la luz */
     else if(CAM.oscuro&&CAM.luz>35)CAM.oscuro=false;        /* la prendieron */
@@ -535,7 +556,8 @@ function accion(nombre,params){
   if(nombre=="tarea_nueva")ts.push({id:"tmp"+(+new Date()),texto:params.texto,hecha:false,para:"Ambos"});
   if(nombre=="mensaje_borrar")D.mensajes.shift();
   render();
-  pedir(nombre,params,function(ok,datos){if(ok&&datos&&datos.tareas){D=datos;render();}estado(ok,datos);});
+  firmaDatos="";   /* el cambio local se confirma o se deshace con la próxima respuesta */
+  pedir(nombre,params,function(ok,datos){if(ok&&datos&&datos.tareas)ponerDatos(datos,true);estado(ok,datos);});
 }
 
 /* ---------- versión: avisa cuando el Mac tiene una más nueva */
@@ -598,8 +620,10 @@ function verDisp(){if(!DISP)return;
   var bat=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[];
   $("dispsub").innerHTML=DISP.total+" conectados · revisado a las "+esc(DISP.hora);
   $("panelInfo").innerHTML="Versión del "+esc(MI_VER[1])+
-    (bat.length==2?"<br>Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", cargando":", sin cargador"):"")+
-    (CAM.ok===false?"<br>Cámara: no disponible":CAM.ok?"<br>Cámara: "+(CAM.oscuro?"cuarto oscuro":"cuarto con luz"):"");
+    (bat.length>=2?"<br>Batería "+esc(bat[0])+" %"+(bat[1]=="1"?", cargando":", sin cargador")+
+      (bat.length>=4&&+bat[2]>0?", "+esc(String(bat[2]).replace(".",","))+" °C":""):"")+
+    (LUZ.sensor?"<br>Luz: sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando")+(CAM.oscuro?" (cuarto oscuro)":""):"<br>Luz: con la cámara")+
+    (CAM.ok===false?"<br>Cámara: no disponible":CAM.activa?(CAM.ok?"<br>Cámara: prendida"+(LUZ.sensor?"":" ("+(CAM.oscuro?"cuarto oscuro":"cuarto con luz")+")"):""):"<br>Cámara: apagada");
   $("verEstado").style.display="none";$("instalarVer").style.display="none";$("buscarVer").style.display="inline-block";$("buscarVer").innerHTML="Buscar actualización";
   $("nuevaver").style.display="none";  /* aquí está su propio botón */
   $("capaDisp").style.display="block";}
@@ -647,7 +671,8 @@ function revisarTempos(){var ahora=+new Date(),quedan=[],fin=null;
     if(ahora>SONANDO.hasta){if(window.Panel&&Panel.alarma)Panel.alarma(false);}
     else if(window.Panel&&Panel.alarmaSonando&&!Panel.alarmaSonando())Panel.alarma(true);}
   if(TEMPOS.length||$("tempos").innerHTML)renderTempos();}
-function sonarTempo(t){if(enMarco)salirMarco();brillo(-1);
+function sonarTempo(t){if(enMarco)salirMarco();brilloPuesto=-1;if(window.Panel&&Panel.brillo)Panel.brillo(-1);   /* alarma: brillo normal del sistema */
+  
   SONANDO={hasta:+new Date()+5*60000};$("sonandotxt").innerHTML="Pasaron "+t.min+" minutos";
   $("sonando").style.display="block";if(window.Panel&&Panel.alarma)Panel.alarma(true);}
 function apagarTempo(){SONANDO=null;$("sonando").style.display="none";if(window.Panel&&Panel.alarma)Panel.alarma(false);ultimoToque=+new Date();}
@@ -722,7 +747,13 @@ var cargando=0,ultimaCarga=0;
 function cargar(){var ahora=+new Date();
   if(cargando&&ahora-cargando<3*60000)return;
   cargando=ultimaCarga=ahora;
-  pedir("datos",{},function(ok,datos){cargando=0;if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
+  pedir("datos",{},function(ok,datos){cargando=0;if(ok&&datos&&!datos.error)ponerDatos(datos,false);estado(ok,datos);});}
+/* el navegador viejo se llena si se rehace todo cada 30 s: solo se redibuja cuando los datos cambian */
+var firmaDatos="";
+function ponerDatos(datos,siempre){
+  var firma="";try{firma=JSON.stringify(datos).replace(/"actualizado":"[^"]*",?/,"");}catch(e){}
+  if(!siempre&&firma&&firma===firmaDatos&&D){D.actualizado=datos.actualizado;return;}
+  firmaDatos=firma;D=datos;render();}
 function estado(ok,err){
   var e=$("estado");
   if(ok){e.innerHTML="";return;}
@@ -746,7 +777,11 @@ function siguienteFoto(paso){
   });
 }
 function esNoche(){var h=local().getHours();return window.NOCHE||h>=21||h<6;}
-function brillo(v){if(window.Panel&&Panel.brillo)Panel.brillo(v);}
+/* -1 = "el normal": con sensor de luz, según los lux del cuarto; sin sensor, el del sistema */
+var brilloPuesto=null;
+function brilloDe(lux){var b=0.2+0.8*Math.log(lux+1)/Math.log(501);return Math.max(0.2,Math.min(1,Math.round(b*20)/20));}
+function brillo(v){if(v<0&&LUZ.sensor&&LUZ.lux>=0&&!SONANDO)v=brilloDe(LUZ.lux);
+  if(v===brilloPuesto)return;brilloPuesto=v;if(window.Panel&&Panel.brillo)Panel.brillo(v);}
 /* protector: de día las fotos; de noche solo la hora con el brillo al mínimo */
 function entrarMarco(){
   if(SONANDO)return;
@@ -759,9 +794,34 @@ function entrarMarco(){
 function salirMarco(){enMarco=false;ultimoToque=+new Date();$("marco").style.display="none";brillo(-1);
   if(+new Date()-ultimaCarga>30000)cargar();}   /* de noche se consulta poco: al volver, datos frescos */
 
+/* ---------- batería: una batería vieja siempre al 100 % se puede hinchar; se avisa si se calienta o falla */
+var SALUD={3:"que está recalentada",4:"que está dañada",5:"exceso de voltaje",6:"una falla"},BAT={mal:false,t:-1,s:1};
+function revisarBateria(){if(!window.Panel||!Panel.bateria)return;var b=String(Panel.bateria()).split(",");if(b.length<4)return;
+  BAT.t=+b[2];BAT.s=+b[3];var caliente=BAT.t>=45,falla=!!SALUD[BAT.s];
+  if(!caliente&&!falla){if(BAT.mal){BAT.mal=false;$("bateriaAviso").style.display="none";}return;}
+  var grados=BAT.t.toFixed(1).replace(".",",");
+  if(!BAT.mal){BAT.mal=true;
+    $("bateriaTxt").innerHTML=esc(caliente?"La tablet está a "+grados+" °C. Revisa que tenga aire detrás y que no esté abombada."
+      :"La batería de la tablet reporta "+SALUD[BAT.s]+". Revísala y que no esté abombada.");
+    $("bateriaAviso").style.display="block";}
+  /* al reloj, máximo cada 6 horas */
+  var antes=BAT.avisada||0;try{antes=Math.max(antes,+localStorage.getItem("batAvisada")||0);}catch(e){}
+  if(+new Date()-antes>6*3600000){BAT.avisada=+new Date();try{localStorage.setItem("batAvisada",""+BAT.avisada);}catch(e){}
+    pedir("toque",{para:"Ambos",texto:caliente?"Panel: la batería está a "+grados+" °C, revísala":"Panel: la batería reporta "+SALUD[BAT.s]},function(){});}}
+
+/* ---------- vigilante: la app recarga la pantalla si deja de dar señales; de madrugada se rehace entera */
+var ultimoLatido=0,reinicioPedido="";
+function latido(d){var ahora=+new Date();
+  if(window.Panel&&Panel.latido&&ahora-ultimoLatido>15000){ultimoLatido=ahora;Panel.latido();}
+  if(d.getHours()==3&&d.getMinutes()>=30&&window.Panel&&Panel.reiniciar){
+    var hoy=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate(),ya="";try{ya=localStorage.getItem("reinicio")||"";}catch(e){}
+    var ocupado=SONANDO||TEMPOS.length||$("nueva").style.display=="block"||$("capaAsp").style.display=="block";
+    if(ya!=hoy&&reinicioPedido!=hoy&&!ocupado){reinicioPedido=hoy;try{localStorage.setItem("reinicio",hoy);}catch(e){}Panel.reiniciar();}}}
+
 /* ---------- reloj */
 function tic(){
   var d=local(),h=dos(d.getHours())+":"+dos(d.getMinutes());
+  latido(d);
   $("hora").innerHTML=h;$("marcohora").innerHTML=h;$("marcofecha").innerHTML=$("fecha").innerHTML;
   var dia=DIAS[d.getDay()];$("fecha").innerHTML=dia.charAt(0).toUpperCase()+dia.substr(1)+" "+d.getDate()+" de "+MESES[d.getMonth()];
   if(D&&D.verso){var vs=D.verso;
@@ -776,6 +836,7 @@ function tic(){
   if(document.body.className!=cls)document.body.className=cls;
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
+  revisarCamara();
   var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
   if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
 }
@@ -815,6 +876,7 @@ tocar($("displista"),function(ev){parar(ev);var b=ev.target||ev.srcElement;while
   if(b&&b!=$("displista"))b.className=/abierto/.test(b.className)?"eq":"eq abierto";});
 tocar($("nuevoVer"),function(ev){parar(ev);$("nuevoWifi").style.display="none";cerrarHojas();verDisp();});
 tocar($("nuevoListo"),function(ev){parar(ev);$("nuevoWifi").style.display="none";});
+tocar($("bateriaListo"),function(ev){parar(ev);$("bateriaAviso").style.display="none";});
 tocar($("buscarVer"),function(ev){parar(ev);buscarVersion();});
 tocar($("instalarVer"),function(ev){parar(ev);$("instalarVer").style.display="none";$("verEstado").innerHTML="Descargando… el Kindle te pedirá instalarla.";
   $("nuevaver").style.display="none";if(window.Panel&&Panel.actualizar)Panel.actualizar();});
@@ -835,7 +897,9 @@ setInterval(cargarDisp,3*60*1000);
 revisarVersion();setInterval(revisarVersion,15*60*1000);
 setInterval(tic,1000);
 seg=0;
+revisarBateria();
 setInterval(function(){seg++;
+  if(seg%60==0)revisarBateria();
   if(enMarco&&$("marco").className!="reloj"){if(seg%SEG_MARCO==0)siguienteFoto();}
   else if(seg%SEG_FOTO==0)siguienteFoto();
 },1000);
