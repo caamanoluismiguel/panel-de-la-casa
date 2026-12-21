@@ -8,13 +8,13 @@
     <application android:label="Panel" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false" android:theme="@style/Reloj">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
-        <activity android:name=".Aviso" android:exported="true">
+        <activity android:name=".Aviso" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- revisa los toques cada ~10 minutos; también al prender el reloj -->
+        <!-- revisa los mensajes cada ~10 minutos; también al prender el reloj -->
         <receiver android:name=".Revisar" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
