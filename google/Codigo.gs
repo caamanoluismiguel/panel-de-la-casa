@@ -17,8 +17,7 @@
  *       TRM         "no" para ocultar el dólar en pesos colombianos (TRM oficial de Colombia)
  *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
  *       ALTURA_M    altura de la casa en metros, para la Estación Espacial (por defecto 2600, Bogotá)
-
- *       NINOS       los niños, separados por coma (por ejemplo: Ana,Leo): activa la galería de dibujos
+ *       NINOS       los niños, separados por coma (por ejemplo: Sara,Tomás): galería de dibujos, sus tareas y sus mensajes
  *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
  *  3. Ejecutar `configurar` desde el editor y autorizar.
  */
@@ -51,6 +50,8 @@ const permitidos_ = () => prop_('PERMITIDOS', '')
   .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const ninos_ = () => prop_('NINOS', '')
   .split(',').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+/** Los niños que no están también en PERSONAS: quien está en las dos cuenta como papá. */
+const soloNinos_ = () => ninos_().filter(n => !persona_(n));
 
 // ------------------------------------------------------------------ versículo de la semana
 // "Puestos los ojos en Jesús" (Heb 12:2): una cita por semana del año, de enero a diciembre.
@@ -285,10 +286,14 @@ function carpeta_() {
 }
 
 // ------------------------------------------------------------------ web: la tablet pregunta aquí
+// Quién hace esta consulta: decide qué se le muestra. Sin consulta (desde el editor) se ve todo, como la tablet.
+let PIDE_ = { quien: 'Panel', tablet: true, v2: true };
+
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const quien = quienEs_(p.k);
   if (!quien) return json_({ error: 'clave' });
+  PIDE_ = { quien: quien, tablet: iguales_(prop_('CLAVE', ''), String(p.k)), v2: p.v === '2' };
   try {
     switch (p.a) {
       case 'datos': return json_(datos_());
@@ -322,6 +327,8 @@ function doGet(e) {
       case 'tarea_borrar': return json_(cambiarTareas_(ts => {
         const i = ts.findIndex(t => t.id === p.id); if (i >= 0) ts.splice(i, 1);
       }, () => recordarId_(p.id)));
+      case 'tarea_fecha': return json_(tareaFecha_(p));
+      case 'charla_enviar': return json_(charlaEnviar_(p));
       case 'mensaje_nuevo': conCandado_(() => {
         const texto = String(p.texto || '').trim().slice(0, 600);
         if (!texto) return;
@@ -332,28 +339,23 @@ function doGet(e) {
         escribir_('MENSAJES', ms.slice(0, MAX_MENSAJES));
       }); return json_(datos_());
       // toques: el panel o un reloj le deja uno a otra persona; su reloj los recoge cada ~10 minutos y vibra
-      case 'toque': conCandado_(() => {
-        const texto = String(p.texto || 'Te mando un abrazo').trim().slice(0, 80);
-        const ps = personas_();
-        let de = quien;
-        if (quien === 'Panel') de = ps.length === 2 && ps.indexOf(paraQuien_(p.para)) >= 0
-          ? ps.find(x => x !== paraQuien_(p.para)) : 'La casa';
-        const para = paraQuien_(p.para);
-        const destinos = para === 'Ambos' ? ps.filter(x => x !== de) : [para];
-        const ts = leer_('TOQUES', {});
-        destinos.forEach(d => { ts[d] = (ts[d] || []).concat([{ de: de, texto: texto, t: Date.now() }]).slice(-5); });
-        escribir_('TOQUES', ts);
-      }); return json_({ ok: true });
-      case 'toques': {
-        if (quien === 'Panel') return json_({ toques: [] });
-        let r = [];
+      case 'toque': {
+        let cupo = true;
         conCandado_(() => {
+          const texto = String(p.texto || 'Te mando un abrazo').trim().slice(0, 80);
+          const ps = personas_();
+          let de = quien;
+          if (quien === 'Panel') de = ps.length === 2 && ps.indexOf(paraQuien_(p.para)) >= 0
+            ? ps.find(x => x !== paraQuien_(p.para)) : 'La casa';
+          const para = paraQuien_(p.para);
           const ts = leer_('TOQUES', {});
-          r = ts[quien] || [];
-          if (r.length) { delete ts[quien]; escribir_('TOQUES', ts); }
+          cupo = dejarToque_(ts, para === 'Ambos' ? ps.filter(x => x !== de) : [para], de, texto);
+          if (cupo) escribir_('TOQUES', ts);
         });
-        return json_({ toques: r });
+        return json_(cupo ? { ok: true } : { error: 'lleno' });
       }
+      case 'toques': return json_({ toques: PIDE_.tablet ? [] : PIDE_.v2 ? toquesPendientes_() : toquesEntregar_() });
+      case 'toques_recibidos': toquesRecibidos_(p.ids); return json_({ ok: true });
       case 'mensaje_borrar': conCandado_(() => {
         escribir_('MENSAJES', leer_('MENSAJES', []).filter(m => m.id !== p.id));
       }); return json_(datos_());
@@ -388,11 +390,14 @@ function personaEn_(txt) {
   return n || 'Ambos';
 }
 
-function paraQuien_(x) {
-  x = String(x || '').trim();
-  const n = personas_().find(p => p.toLowerCase() === x.toLowerCase());
-  return n || 'Ambos';
+/** El nombre de PERSONAS tal como está escrito allá, o null. */
+function persona_(x) {
+  x = String(x || '').trim().toLowerCase();
+  return personas_().find(p => p.toLowerCase() === x) || null;
 }
+function paraQuien_(x) { return persona_(x) || 'Ambos'; }
+/** Las tareas también pueden ser de un niño. */
+function paraTarea_(x) { return persona_(x) || ninoDe_(x) || 'Ambos'; }
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -404,11 +409,15 @@ const ID_TABLETA_ = /^t[a-z0-9]{9,30}$/;
 const MAX_IDS = 300;
 function recordarId_(id) {
   id = String(id || '');
-  let ids = leer_('TAREAS_IDS', []);
-  if (!ID_TABLETA_.test(id) || ids.indexOf(id) >= 0) return;
-  ids = ids.concat([id]).slice(-MAX_IDS);
+  if (ID_TABLETA_.test(id)) recordarIds_('TAREAS_IDS', [id]);
+}
+function recordarIds_(k, nuevos) {
+  let ids = leer_(k, []);
+  nuevos = nuevos.filter(id => ids.indexOf(id) < 0);
+  if (!nuevos.length) return;
+  ids = ids.concat(nuevos).slice(-MAX_IDS);
   while (!cabe_(ids)) ids.shift();
-  escribir_('TAREAS_IDS', ids);
+  escribir_(k, ids);
 }
 
 /**
@@ -422,13 +431,54 @@ function tareaNueva_(p, quien) {
     if (id && !ID_TABLETA_.test(id)) { rechazar('id'); return; }
     if (id && (ts.some(t => t.id === id) || leer_('TAREAS_IDS', []).indexOf(id) >= 0)) { extra.recibida = id; return; }
     if (!texto) return;
-    const t = { id: id || nuevoId_(), texto: texto, hecha: false, para: paraQuien_(p.para), de: quien };
+    const t = { id: id || nuevoId_(), texto: texto, hecha: false, para: paraTarea_(p.para), de: quien };
+    const desde = desdeDe_(p.desde);
+    if (desde) t.desde = desde;   // si no se entiende, queda para hoy: es mejor verla antes que perderla
     if (ts.length >= MAX_TAREAS || !cabe_(ts.concat([t]))) { rechazar('lleno'); return; }
     ts.push(t);
-    anotarHist_([t]);
+    if (!desde) anotarHist_([t]);   // solo se aprende de las de hoy
     if (id) extra.recibida = id;
   }, () => { if (extra.recibida) recordarId_(id); });
   return Object.assign(datos, extra);
+}
+
+/** Desde qué día se ve: '' (hoy), 'yyyy-MM-dd' (más adelante) o 'despues'; null si no se entiende. */
+function desdeDe_(x) {
+  x = String(x || '').trim();
+  if (!x || x === 'despues') return x;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) return null;
+  const d = new Date(x + 'T12:00:00Z');
+  if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== x) return null;   // 2026-02-30
+  return x > hoy_() ? x : '';
+}
+/** ¿Es para otro día? Cuando llega su fecha pasa a ser de hoy sin que nadie la toque. */
+function esFutura_(t) { return !!t.desde && (t.desde === 'despues' || t.desde > hoy_()); }
+
+/** Cambia el día de una tarea. Una fecha que no existe no cambia nada. */
+function tareaFecha_(p) {
+  const desde = desdeDe_(p.desde), extra = {};
+  if (desde === null) return datos_();
+  const datos = cambiarTareas_(ts => {
+    const t = ts.find(x => x.id === p.id);
+    if (!t) return;
+    const antes = t.desde, eraDeHoy = !esFutura_(t);
+    if (desde) t.desde = desde; else delete t.desde;
+    if (desde && !cabe_(ts)) {
+      if (antes) t.desde = antes; else delete t.desde;
+      extra.rechazo = { id: t.id, motivo: 'lleno' };
+      return;
+    }
+    if (desde && eraDeHoy && !ts.some(x => x !== t && !esFutura_(x) && claveTarea_(x.texto) === claveTarea_(t.texto))) olvidarHoy_(t.texto);
+  });
+  return Object.assign(datos, extra);
+}
+
+/** Las tareas para quien pregunta. El reloj viejo no sabe de fechas: solo recibe las de hoy. */
+function tareasVista_() {
+  const dia = hoy_();
+  // las tareas tachadas se van al día siguiente
+  return leer_('TAREAS', []).filter(t => (!t.hecha || t.dia === dia) && (PIDE_.tablet || PIDE_.v2 || !esFutura_(t)))
+    .map(t => { if (t.desde && !esFutura_(t)) delete t.desde; return t; });
 }
 
 /** Cambia la lista dentro del candado; `despues` corre cuando ya quedó guardada. */
@@ -441,6 +491,165 @@ function cambiarTareas_(fn, despues) {
     if (despues) despues();
   });
   return datos_();
+}
+
+// ------------------------------------------------------------------ mensajes de la casa
+// Papás (PERSONAS, con reloj) y niños (NINOS, leen en el panel). La propiedad CHARLA guarda, del más viejo al más nuevo,
+// {id, de, para: [nombres], texto, t} y, cuando los hay, re (a cuál responde), resp (la respuesta que recibió),
+// rec {nombre: ms} (lo confirmó el reloj nuevo) y ent {nombre: ms} (se le entregó a un reloj viejo, que no confirma).
+const HORA_ = 3600000;
+const MAX_CHARLA = 40, CHARLA_VIDA = 7 * 24 * HORA_, CHARLA_ENTREGA = 48 * HORA_;
+const ESPERA_NINO = 30 * 60000, ESPERA_PAPA = 10 * 60000;
+const ID_CHARLA_ = /^[A-Za-z0-9_-]{8,40}$/;
+
+function charlaVive_(m) { return Date.now() - m.t < CHARLA_VIDA; }
+
+/** ¿Falta entregárselo al reloj de esa persona? A los niños no se les entrega: leen en el panel. */
+function sinEntregar_(m, quien) {
+  return m.para.indexOf(quien) >= 0 && !!persona_(quien) && Date.now() - m.t < CHARLA_ENTREGA &&
+    !(m.rec && m.rec[quien]) && !(m.ent && m.ent[quien]);
+}
+
+/** La tablet ve todos los mensajes; un reloj, solo los que mandó o recibió su dueño. */
+function charlaVista_() {
+  return leer_('CHARLA', []).filter(m => charlaVive_(m) && (PIDE_.tablet || m.de === PIDE_.quien || m.para.indexOf(PIDE_.quien) >= 0))
+    .map(m => Object.assign({}, m, { rec: m.rec || {}, ent: m.ent || {} }));
+}
+
+/** ¿Cabe la lista, contando la confirmación que falta por cada reloj? Así confirmar nunca choca con el tope de Google. */
+function cabeCharla_(ms) {
+  return cabe_(ms.map(m => {
+    const rec = Object.assign({}, m.rec);
+    m.para.forEach(x => { if (persona_(x) && !(m.ent && m.ent[x])) rec[x] = m.t; });
+    return Object.assign({}, m, { rec: rec });
+  }));
+}
+
+/** Una sola línea, sin caracteres de control ni los que voltean la escritura. Quien lo muestra lo escapa. */
+function textoCharla_(x) {
+  return String(x || '').replace(/[\s\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim();
+}
+
+/**
+ * Guarda un mensaje. Repetir el mismo id no lo guarda dos veces, aunque el primero ya haya salido de la lista.
+ * Responde {ok: true, charla} o {ok: false, motivo: 'espera', hasta, texto} (texto: el mensaje que sigue sin respuesta)
+ * o {ok: false, motivo: 'datos'}, también si no cabe sin botar uno que falta entregar.
+ */
+function charlaEnviar_(p) {
+  const id = String(p.id || ''), texto = textoCharla_(p.texto);
+  // el reloj solo puede escribir como su dueño
+  const de = PIDE_.tablet ? persona_(p.de) || ninoDe_(p.de) : persona_(PIDE_.quien);
+  if (!ID_CHARLA_.test(id) || !de || !texto || texto.length > 80) return { ok: false, motivo: 'datos' };
+  const no = conCandado_(() => guardarCharla_(id, de, texto, p));
+  return no || { ok: true, charla: charlaVista_() };
+}
+
+/** Dentro del candado. Devuelve la negativa, o null si quedó guardado (ahora o antes). */
+function guardarCharla_(id, de, texto, p) {
+  const datos = { ok: false, motivo: 'datos' }, ahora = Date.now(), todos = leer_('CHARLA', []);
+  const ya = todos.find(m => m.id === id);
+  if (ya) return ya.de === de ? null : datos;   // el id de otra persona: este mensaje no se guardó
+  if (leer_('CHARLA_IDS', []).indexOf(id) >= 0) return null;
+
+  let ms = todos.filter(charlaVive_);
+  const nuevo = { id: id, de: de, para: [], texto: texto, t: ahora };
+  if (p.re) {
+    const original = ms.find(m => m.id === String(p.re));
+    if (!original || original.para.indexOf(de) < 0) return datos;
+    nuevo.para = [original.de];   // siempre vuelve a quien lo mandó
+    nuevo.re = original.id;
+    if (!original.resp) original.resp = id;
+  } else {
+    // sin `re` solo se les escribe a los papás, y nadie a sí mismo
+    const para = String(p.para || '').split(',').map(persona_);
+    if (para.some(x => !x || x === de)) return datos;
+    nuevo.para = para.filter((x, i) => para.indexOf(x) === i);
+    const papa = !!persona_(de), espera = papa ? ESPERA_PAPA : ESPERA_NINO;
+    if (!(papa && p.igual === '1')) {
+      const frena = ms.filter(m => m.de === de && !m.resp && ahora - m.t < espera && m.para.some(x => nuevo.para.indexOf(x) >= 0)).pop();
+      if (frena) return { ok: false, motivo: 'espera', hasta: frena.t + espera, texto: frena.texto };
+    }
+  }
+
+  const salen = todos.filter(m => !charlaVive_(m));
+  ms.push(nuevo);
+  while (ms.length > MAX_CHARLA || !cabeCharla_(ms)) {
+    const i = ms.findIndex(m => m !== nuevo && !m.para.some(x => sinEntregar_(m, x)));
+    if (i < 0) { console.warn('charla: no cabe otro mensaje sin botar uno que falta entregar'); return datos; }
+    salen.push(ms.splice(i, 1)[0]);
+  }
+  if (salen.length) recordarIds_('CHARLA_IDS', salen.map(m => m.id));   // antes de sacarlos: un reintento tardío no los repite
+  escribir_('CHARLA', ms);
+  return null;
+}
+
+// ------------------------------------------------------------------ entrega a los relojes
+// TOQUES guarda por persona los avisos que esperan a su reloj: {id, de, texto, t}. Los dejan la acción `toque`
+// (la app anterior, la batería y la fiesta de la tablet) y cieloToques_ (Cielo.gs), siempre con dejarToque_.
+const MAX_TOQUES = 20;
+
+/**
+ * Le deja el aviso a cada destino en `ts` (dentro del candado; quien llama lo escribe). Si no hay campo salen primero
+ * los del cielo y los de más de 48 h; si ni así cabe, no cambia nada y devuelve false.
+ */
+function dejarToque_(ts, destinos, de, texto) {
+  const ahora = Date.now(), t = { id: nuevoId_(), de: de, texto: texto, t: ahora }, r = Object.assign({}, ts);
+  destinos.forEach(d => { r[d] = (r[d] || []).concat([t]); });
+  for (;;) {
+    const pasado = Object.keys(r).filter(d => r[d].length > MAX_TOQUES);
+    if (!pasado.length && cabe_(r)) break;
+    const sobra = x => x !== t && (x.de === 'Cielo' || ahora - x.t >= CHARLA_ENTREGA);
+    const d = (pasado.length ? pasado.slice(0, 1) : Object.keys(r)).find(k => r[k].some(sobra));
+    if (!d) { console.warn('toques: no cabe otro aviso'); return false; }
+    const i = r[d].findIndex(sobra);
+    r[d] = r[d].filter((x, j) => j !== i);
+  }
+  Object.assign(ts, r);
+  return true;
+}
+
+/** Los avisos guardados por la versión anterior no tienen id: se les calcula siempre el mismo. */
+function idToque_(x) { return x.id || 'v' + Number(x.t || 0).toString(36) + idSugerida_(x.de + '|' + x.texto); }
+
+/** Lo que espera al reloj de quien pregunta, del más viejo al más nuevo. No cambia nada. */
+function toquesPendientes_() {
+  const quien = PIDE_.quien;
+  return (leer_('TOQUES', {})[quien] || []).map(x => ({ id: idToque_(x), de: x.de, texto: x.texto, t: x.t, charla: false }))
+    .concat(leer_('CHARLA', []).filter(m => sinEntregar_(m, quien))
+      .map(m => ({ id: m.id, de: m.de, texto: m.texto, t: m.t, charla: true })))
+    .sort((a, b) => a.t - b.t);
+}
+
+/** Reloj viejo: no sabe confirmar, así que lo entregado se borra (avisos) o se anota en `ent` (mensajes). */
+function toquesEntregar_() {
+  return conCandado_(() => {
+    const r = toquesPendientes_();
+    anotarEntrega_(r.map(x => x.id), 'ent');
+    return r.map(x => ({ de: x.de, texto: x.texto, t: x.t }));
+  });
+}
+
+/** Reloj nuevo: ya mostró estos. Repetirlo no hace daño. */
+function toquesRecibidos_(ids) {
+  ids = String(ids || '').split(',').filter(Boolean);
+  if (PIDE_.tablet || !ids.length) return;
+  conCandado_(() => anotarEntrega_(ids, 'rec'));
+}
+
+/** Solo toca lo que es para quien pregunta. Dentro del candado. */
+function anotarEntrega_(ids, campo) {
+  const quien = PIDE_.quien, ahora = Date.now(), ms = leer_('CHARLA', []), ts = leer_('TOQUES', {});
+  const suyos = ms.filter(m => ids.indexOf(m.id) >= 0 && m.para.indexOf(quien) >= 0 && !(m.rec && m.rec[quien]));
+  suyos.forEach(m => {
+    if (m.ent) delete m.ent[quien];
+    m[campo] = Object.assign({}, m[campo]);
+    m[campo][quien] = ahora;
+  });
+  if (suyos.length) escribir_('CHARLA', ms);
+  const antes = ts[quien] || [], quedan = antes.filter(x => ids.indexOf(idToque_(x)) < 0);
+  if (quedan.length === antes.length) return;
+  if (quedan.length) ts[quien] = quedan; else delete ts[quien];
+  escribir_('TOQUES', ts);
 }
 
 // ------------------------------------------------------------------ tareas que se aprenden
@@ -483,6 +692,15 @@ function anotar_(tareas) {
   escribir_('TAREAS_HIST', hs);
 }
 
+/** La tarea que se agregó hoy pasó a otro día: lo de hoy no cuenta para aprender. */
+function olvidarHoy_(texto) {
+  try {
+    const dia = hoy_(), k = claveTarea_(texto), hs = leer_('TAREAS_HIST', []);
+    const quedan = hs.filter(h => !(h[2] === dia && claveTarea_(h[0]) === k));
+    if (quedan.length !== hs.length) escribir_('TAREAS_HIST', quedan);
+  } catch (e) { console.warn('historial: ' + e); }
+}
+
 /** Hasta 2 tareas que la casa suele agregar el día de hoy y que todavía no están en la lista. */
 function sugeridas_(tareas) {
   const hs = leer_('TAREAS_HIST', []);
@@ -510,7 +728,7 @@ function sugeridas_(tareas) {
     const g = grupos[k], n = Object.keys(g.fechas).length;
     const para = Object.keys(g.para).sort((a, b) => g.para[b] - g.para[a])[0] || 'Ambos';
     const diario = Object.keys(g.semana).length >= 5;
-    return { id: idSugerida_(k), texto: g.texto, para: paraQuien_(para), n: n, ultima: g.ultima,
+    return { id: idSugerida_(k), texto: g.texto, para: paraTarea_(para), n: n, ultima: g.ultima,
              razon: diario ? 'casi todos los días' : (n === 5 ? 'todos los ' : 'casi todos los ') + DIAS_PLURAL[sem] };
   })
     .filter(s => s.n >= 3 && !yaEstan[claveTarea_(s.texto)] && descartadas.indexOf(s.id) < 0)
@@ -520,15 +738,16 @@ function sugeridas_(tareas) {
 }
 
 function datos_() {
-  const dia = hoy_();
-  // las tareas tachadas se van al día siguiente
-  const tareas = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
+  const tareas = tareasVista_();
   let sugeridas = [];
   try { sugeridas = sugeridas_(tareas); } catch (e) { console.warn('sugeridas: ' + e); }
   return {
+    api: 2,   // la app nueva sabe con esto que el script conoce charla_enviar, tarea_fecha y version
     actualizado: new Date().toISOString(),
     alias: alias_(),
     personas: personas_(),
+    ninos: soloNinos_(),
+    charla: charlaVista_(),
     clima: conCache_('clima', 15 * 60, clima_),
     trm: prop_('TRM', 'si').toLowerCase() === 'no' ? null : conCache_('trm', 60 * 60, trm_),
     accion: ACCION ? conCache_('accion', 5 * 60, accionBolsa_) : null,
@@ -926,6 +1145,11 @@ function limpiarTareas_() {
     const fs = leer_('FECHAS', FECHAS_INICIALES);
     const vigentes = fs.filter(f => f.fecha.length === 5 || f.fecha >= hoy);
     if (vigentes.length !== fs.length) escribir_('FECHAS', vigentes);
+    const ms = leer_('CHARLA', []), siguen = ms.filter(charlaVive_);
+    if (siguen.length !== ms.length) {
+      recordarIds_('CHARLA_IDS', ms.filter(m => !charlaVive_(m)).map(m => m.id));
+      escribir_('CHARLA', siguen);
+    }
   });
 }
 

@@ -19,9 +19,11 @@ const ALIAS = 'casa+panel@example.com';
 
 const hora = s => Date.parse(s + (s.length === 16 ? ':00' : '') + '-05:00');   // hora de Bogotá
 const lista = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
-const imagen = (tipo, nombre) => ({
-  getContentType: () => tipo, getName: () => nombre, getBytes: () => [1, 2, 3],
-  copyBlob: () => imagen(tipo, nombre), setName: n => imagen(tipo, n),
+/** bytes: el contenido; si no se da, tres bytes cualquiera. */
+const imagen = (tipo, nombre, bytes) => ({
+  getContentType: () => tipo, getName: () => nombre, getBytes: () => bytes ? Array.from(new Int8Array(bytes)) : [1, 2, 3],
+  getDataAsString: () => Buffer.from(bytes || []).toString('utf8'), tam: bytes ? bytes.length : 3,
+  copyBlob: () => imagen(tipo, nombre, bytes), setName: n => imagen(tipo, n, bytes),
 });
 
 function fecha(d, formato) {
@@ -41,9 +43,14 @@ function casa(props, o) {
   const c = {
     props: Object.assign({ ALIAS: ALIAS, PERMITIDOS: 'ana@example.com,leo@example.com', PERSONAS: 'Ana,Leo', CLAVE: 'k'.repeat(64) }, props),
     ahora: hora(o.ahora || '2026-12-21T10:00'),
-    correos: [], archivos: {}, carpetas: {}, libros: {}, escrituras: {}, avisos: [],
+    correos: [], archivos: {}, carpetas: {}, libros: {}, escrituras: {}, avisos: [], registro: [],
     alEscribir: null,          // función (clave, valor): puede lanzar un error para imitar un corte
     fallaAbrirLibro: false,
+    candado: false,            // ¿alguna ejecución lo tiene ahora?
+    alEsperarCandado: null,    // función: corre una vez justo antes de que una ejecución tome el candado (otra que se atraviesa)
+    candadoOcupado: false,     // imita que nadie lo suelta en los 20 segundos
+    sinCandado: [],            // propiedades que se escribieron sin tenerlo
+    red: null,                 // función (url, opciones) para UrlFetchApp; sin ella no hay red
   };
   let n = 0;
   const cache = {};
@@ -57,16 +64,22 @@ function casa(props, o) {
     const f = { padre: padre, papelera: false, desc: '', creado: new Date(c.ahora),
       getId: () => id, getName: () => blob.getName(), getMimeType: () => blob.getContentType(), getBlob: () => blob,
       isTrashed: () => f.papelera, setDescription: d => { f.desc = d; }, getDescription: () => f.desc,
-      getDateCreated: () => f.creado, moveTo: d => { f.padre = d.getId(); }, getParents: () => lista([c.carpetas[f.padre]]) };
+      getDateCreated: () => f.creado, getSize: () => blob.tam, cambiado: new Date(c.ahora), getLastUpdated: () => f.cambiado,
+      acceso: 'PRIVATE', getSharingAccess: () => f.acceso, moveTo: d => { f.padre = d.getId(); }, getParents: () => lista([c.carpetas[f.padre]]) };
     return (c.archivos[id] = f);
   };
   const crearCarpeta = nombre => {
     const id = 'carpeta-' + nombre;
-    return (c.carpetas[id] = { getId: () => id, isTrashed: () => false, createFolder: crearCarpeta,
+    const k = { acceso: 'PRIVATE', dueno: 'casa@example.com' };
+    return (c.carpetas[id] = { k: k, getId: () => id, isTrashed: () => false, createFolder: crearCarpeta,
+      getOwner: () => ({ getEmail: () => k.dueno }), getSharingAccess: () => k.acceso,
+      getFilesByName: x => lista(Object.values(c.archivos).filter(f => f.padre === id && f.getName() === x)),
       getFoldersByName: x => lista(c.carpetas['carpeta-' + x] ? [c.carpetas['carpeta-' + x]] : []),
       createFile: b => archivo('F' + String(++n).padStart(30, '0'), b, id),
       getFiles: () => lista(Object.values(c.archivos).filter(f => f.padre === id && !f.papelera)) });
   };
+
+  const crearSiFalta = x => c.carpetas['carpeta-' + x] || crearCarpeta(x);
 
   // una página o un texto de Presentaciones: acepta cualquier llamada
   const cosa = () => {
@@ -84,27 +97,38 @@ function casa(props, o) {
   };
 
   const ambiente = {
-    Date: Fecha, console: { log() {}, warn: (...a) => c.avisos.push(a.join(' ')), error: (...a) => c.avisos.push(a.join(' ')) },
+    Date: Fecha, console: { log: (...a) => c.registro.push(a.join(' ')), warn: (...a) => c.avisos.push(a.join(' ')), error: (...a) => c.avisos.push(a.join(' ')) },
     PropertiesService: { getScriptProperties: () => ({
       getProperties: () => Object.assign({}, c.props),
       setProperty: (k, v) => {
         v = String(v);
         if (Buffer.byteLength(v) > 9216) throw new Error('Argumento demasiado grande: ' + k);
         if (c.alEscribir) c.alEscribir(k, v);
+        if (!c.candado) c.sinCandado.push(k);
         c.escrituras[k] = (c.escrituras[k] || 0) + 1;
         c.props[k] = v;
       } }) },
     CacheService: { getScriptCache: () => ({
       get: k => cache[k] && cache[k].hasta > c.ahora ? cache[k].v : null,
       put: (k, v, s) => { cache[k] = { v: v, hasta: c.ahora + s * 1000 }; } }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({
+      waitLock() {
+        const otra = c.alEsperarCandado;
+        c.alEsperarCandado = null;
+        if (otra) otra();
+        if (c.candadoOcupado) throw new Error('Lock timeout');
+        c.candado = true;
+      },
+      tryLock: () => !c.candadoOcupado && (c.candado = true), releaseLock() { c.candado = false; } }) },
     Utilities: { getUuid: () => crypto.randomUUID(), formatDate: (d, z, f) => fecha(d, f),
-      newBlob: s => ({ getBytes: () => Buffer.from(s) }), base64Encode: () => '' },
+      newBlob: s => ({ getBytes: () => Buffer.from(s) }), base64Encode: b => Buffer.from(b).toString('base64'),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (a, b) => Array.from(new Int8Array(crypto.createHash(a).update(Buffer.from(b)).digest())) },
     Session: { getScriptTimeZone: () => 'America/Bogota', getEffectiveUser: () => ({ getEmail: () => 'casa@example.com' }) },
-    UrlFetchApp: { fetch: () => { throw new Error('sin red en las pruebas'); } },
-    ScriptApp: { getOAuthToken: () => '' },
+    UrlFetchApp: { fetch: (u, o) => { if (!c.red) throw new Error('sin red en las pruebas'); return c.red(u, o); } },
+    ScriptApp: { getOAuthToken: () => 'permiso-de-prueba' },
     ContentService: { MimeType: {}, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
-    DriveApp: { createFolder: crearCarpeta,
+    DriveApp: { createFolder: crearCarpeta, Access: { PRIVATE: 'PRIVATE' },
       getFolderById: id => { if (!c.carpetas[id]) throw new Error('no existe'); return c.carpetas[id]; },
       getFoldersByName: x => lista(c.carpetas['carpeta-' + x] ? [c.carpetas['carpeta-' + x]] : []),
       getFileById: id => { if (!c.archivos[id]) throw new Error('no existe'); return c.archivos[id]; } },
@@ -126,6 +150,14 @@ function casa(props, o) {
     const r = vm.runInContext(codigo, ctx);
     return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
   };
+  /** Una consulta a la aplicación web, como la hacen la tablet y los relojes. */
+  c.pide = (a, b, k) => {
+    const q = {};   // como en Google: todos los parámetros llegan como texto
+    Object.entries(Object.assign({ a: a, k: k || c.props.CLAVE }, b)).forEach(([x, v]) => { if (v !== undefined) q[x] = String(v); });
+    return c.correr('doGet({parameter:' + JSON.stringify(q) + '})');
+  };
+  /** Sube un archivo a una carpeta de Drive, como si lo hiciera el dueño. */
+  c.subir = (carpeta, nombre, bytes) => crearSiFalta(carpeta).createFile(imagen('application/octet-stream', nombre, Buffer.from(bytes)));
   c.leer = k => c.props[k] === undefined ? null : JSON.parse(c.props[k]);
   return c;
 }

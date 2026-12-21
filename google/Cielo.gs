@@ -702,7 +702,7 @@ function cieloToques_(ahora) {
     const ts = leer_('TOQUES', {}), ps = personas_();
     candidatos.forEach(e => {
       if (av.n >= CIELO_MAX_AVISOS || !nuevo(av, e)) return;
-      ps.forEach(p => { ts[p] = (ts[p] || []).concat([{ de: 'Cielo', texto: e.aviso, t: Date.now() }]).slice(-5); });
+      ps.forEach(p => dejarToque_(ts, [p], 'Cielo', e.aviso));   // Codigo.gs
       av.ids.push(e.id); av.n++; enviados++;
     });
     av.ids = av.ids.slice(-20);
