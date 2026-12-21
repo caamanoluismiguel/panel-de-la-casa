@@ -12,6 +12,7 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 
 - **Tareas del día** para cada persona o para todos: se agregan tocando la pantalla o mandando un correo, se marcan con un toque y las terminadas se van solas al día siguiente. Borrar se puede deshacer.
 - **Mensajes y fotos por correo**: lo que se manda a una dirección del panel (por ejemplo `tucorreo+panel@gmail.com`) aparece en la tablet, con un tono suave. Las fotos rotan en un carrusel y se pueden ver en grande.
+- **Galería de dibujos de los niños**: se mandan por correo, quedan guardados para siempre en Drive (una carpeta por niño), el panel muestra cada dibujo nuevo en grande con su ficha de museo ("¡Nueva obra de Ana!") y en diciembre arma un libro del año con todos. Los niños no tienen que tocar la tablet.
 - **Versículo de la semana**: 53 citas centradas en Cristo; el texto de tu traducción favorita lo pegas en una hoja de Google.
 - **Cuenta regresiva** a fechas que importan ("5 días para Nochebuena").
 - **Clima**, dólar en pesos colombianos (TRM) y una acción de bolsa (opcionales).
@@ -73,6 +74,8 @@ graph LR
 | `HOJA_VERSOS` | id de la hoja | ver el paso 2 (opcional) |
 | `ALTURA_M` | `2600` | altura de la casa en metros, para la Estación Espacial (opcional, por defecto Bogotá) |
 
+| `NINOS` | `Ana,Leo` | los niños, para la galería de dibujos (opcional; ver [Galería de dibujos](#galería-de-dibujos)) |
+
 4. Elige la función `configurar` y toca **Ejecutar**. Autoriza el acceso (Gmail, Drive y servicios externos). En el registro aparecen la **clave de la tablet** y una clave por persona: guárdalas.
    - Si tienes varias cuentas de Google abiertas y la ventana de permisos falla, hazlo en una ventana de incógnito con solo esa cuenta.
 5. **Implementar → Nueva implementación → Aplicación web**, ejecutar como "Yo", acceso "Cualquier usuario". Copia la URL que termina en `/exec`. (La clave protege los datos; sin ella el script responde `{"error":"clave"}`.)
@@ -123,8 +126,9 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Agregar una tarea | toca **+ Agregar tarea**, o manda un correo con asunto `Tarea Ana: comprar pan` (o `Tarea: …` para todos; cada línea del cuerpo es otra tarea) |
 | Dejar un mensaje | manda un correo al alias; el asunto es el título |
 | Mandar fotos | correo con las fotos adjuntas; el asunto es el pie de foto |
+| Guardar un dibujo de los niños | correo con asunto `dibujo Ana: El perro volador` y la foto del dibujo adjunta |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
-| Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea: `22/02 Cumpleaños de Ana` |
+| Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea: `10/03 Cumpleaños de Ana` |
 | Marcar o desmarcar | toca la tarea |
 | Agregar una tarea sugerida | toca la fila gris (**+**); la **×** la esconde por hoy |
 | Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
@@ -169,6 +173,46 @@ El panel recuerda qué tareas se agregan y qué día. Si una tarea se agregó el
 - Qué se guarda: en la propiedad del script `TAREAS_HIST`, el texto de cada tarea, para quién era y la fecha; solo de las últimas 8 semanas (máximo 150, menos de 8,5 KB). Las sugerencias escondidas hoy van en `TAREAS_NO`. Todo queda en tu cuenta de Google; no se usa ninguna inteligencia artificial de afuera.
 - Para que olvide todo y aprenda de cero: en Apps Script, **Configuración del proyecto → Propiedades del script**, borra `TAREAS_HIST` (y `TAREAS_NO` si quieres).
 
+## Galería de dibujos
+
+Para que los dibujos de los niños no se pierdan, sin que ellos tengan que tocar la tablet.
+
+**Activarla.** Agrega la propiedad del script `NINOS` con los nombres separados por coma (`Ana,Leo`; un nombre puede tener dos palabras, como `Ana María`). Sin esa propiedad todo sigue como antes.
+
+**Mandar un dibujo.** Tómale una foto y mándala al alias del panel (desde un correo de `PERMITIDOS`) con el asunto:
+
+- `dibujo Ana: El perro volador` o `dibujo Ana El perro volador` (también `Dibujo de Ana …`). Sin título queda "Sin título".
+- El nombre se reconoce sin importar mayúsculas ni tildes (`ana maria` es `Ana María`). Si no es un nombre de `NINOS`, el correo se trata como fotos normales.
+- Varias fotos en el mismo correo son varios dibujos con el mismo título.
+- Opcional: si la primera línea del cuerpo dice la técnica (`crayola`, `acuarela y marcador`, `témpera`…), va en la ficha; si no, dice "Dibujo sobre papel".
+
+**Dónde quedan.** En tu Drive, `Panel de la casa (dibujos)/Ana/2026-12-21 El perro volador.jpg`; la descripción del archivo guarda niño, título, fecha y técnica. **El panel nunca borra ni mueve esos archivos** (las fotos normales sí rotan: se guardan las últimas 40). La propiedad `DIBUJOS` es solo un índice de los últimos ~60 para la tablet; las carpetas son el archivo completo. También puedes poner a mano en la carpeta de un niño fotos de dibujos viejos (con nombre `AAAA-MM-DD Título.jpg`): entran al libro del año y a la acción `dibujos`, pero no al carrusel.
+
+**En el panel.**
+- Cuando llega un dibujo, la tablet lo muestra en grande unos 2 minutos: "¡Nueva obra de Ana!" y su ficha (Ana · diciembre de 2026 · *El perro volador* · Dibujo sobre papel). Se va sola; un toque o el botón atrás la cierran antes. Se muestra una sola vez por dibujo, nunca con el reloj de noche ni con un temporizador sonando: si llegó de noche, aparece en la mañana (hasta 48 horas después de llegar).
+- En el carrusel de fotos y en el marco, más o menos una de cada cinco es un dibujo al azar, con su ficha en el pie.
+
+**El libro del año.** Desde el 1 de diciembre, una vez por año y por niño, el script arma en la carpeta del niño una presentación de Google "Dibujos de Ana 2026": portada y un dibujo por página, centrado, con título y fecha (máximo 100; si hay más, se escogen repartidos en el año). Lo revisa una vez al día y arma un libro por día. Para imprimirlo: ábrelo y **Archivo → Descargar → PDF**. Para rehacerlo (por ejemplo, con los dibujos que llegaron después), ejecuta `armarLibrosDibujos` desde el editor: rehace la misma presentación.
+
+> **Permiso nuevo.** El libro usa Presentaciones de Google. Después de pegar esta versión de `Codigo.gs`, ejecuta `armarLibrosDibujos` una vez desde el editor y acepta el permiso nuevo; mientras no lo aceptes, Google puede detener la revisión automática del correo. Luego publica una versión nueva de la aplicación web.
+
+**Para otras pantallas (acción `dibujos`).** `?k=CLAVE&a=dibujos&nino=Ana&anio=2026` devuelve los dibujos de ese niño hechos ese año, del más viejo al más nuevo, máximo 40 (si hay más, repartidos en el año). Cada `id` se puede pedir con la acción `foto`, como las fotos del carrusel:
+
+```json
+{"fotos": [{"id": "1AbC…", "titulo": "El perro volador", "fecha": "2026-03-05"}]}
+```
+
+En la consulta `datos`, la tablet recibe además:
+
+```json
+"dibujos": {
+  "nuevo": {"id": "1AbC…", "nino": "Ana", "titulo": "El perro volador", "fecha": "2026-12-21", "tecnica": "Dibujo sobre papel"},
+  "lista": [{"id": "1AbC…", "nino": "Ana", "titulo": "El perro volador", "fecha": "2026-12-21"}]
+}
+```
+
+`nuevo` es el último dibujo si llegó en las últimas 48 horas (si no, `null`); `lista`, los últimos 20.
+
 ## Privacidad y seguridad
 
 - Solo los remitentes de `PERMITIDOS` pueden escribirle al panel, y el script revisa que el correo pase SPF/DKIM/DMARC (para que nadie se haga pasar por ellos).
@@ -177,6 +221,7 @@ El panel recuerda qué tareas se agregan y qué día. Si una tarea se agregó el
 - La lista del Wi‑Fi muestra nombres de equipos; no la expongas fuera de tu red.
 - El QR de invitados muestra la clave del Wi‑Fi en la pantalla: mejor usar la red de invitados del router, que no deja ver los equipos de la casa. Su nombre va en `WIFI_INVITADOS` y su clave en `WIFI_CLAVE` de `despliegue.env`, fuera del repositorio; el token de la aspiradora, igual.
 - `panel.apk` lleva esas claves adentro: el ayudante solo se la entrega a las IP de `ips_permitidas`. Si la clave de la tablet se filtra, en Apps Script ejecuta `cambiarClaveTablet`, pon la nueva en `CLAVE` de `despliegue.env`, reconstruye e instala la app.
+- La acción `foto` solo entrega imágenes de la lista de fotos, del índice de dibujos o de las carpetas de los niños; nunca otro archivo de tu Drive.
 - Los correos sin resultado DMARC solo se aceptan si vienen firmados (DKIM) por el mismo dominio del remitente.
 - Google tiene un cupo diario de lecturas de propiedades (50.000 en una cuenta normal de Gmail): el script lee todas de una vez por consulta, y con el reloj de noche la tablet consulta cada 3 minutos en vez de cada 30 segundos.
 

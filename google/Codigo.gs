@@ -17,6 +17,8 @@
  *       TRM         "no" para ocultar el dólar en pesos colombianos (TRM oficial de Colombia)
  *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
  *       ALTURA_M    altura de la casa en metros, para la Estación Espacial (por defecto 2600, Bogotá)
+
+ *       NINOS       los niños, separados por coma (por ejemplo: Ana,Leo): activa la galería de dibujos
  *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
  *  3. Ejecutar `configurar` desde el editor y autorizar.
  */
@@ -24,6 +26,8 @@
 const CARPETA = 'Panel de la casa (fotos)';
 // las fotos que salen del carrusel (más de MAX_FOTOS) se guardan aquí, no se borran
 const CARPETA_GUARDADAS = 'Panel de la casa (fotos guardadas)';
+
+const CARPETA_DIBUJOS = 'Panel de la casa (dibujos)';
 const ZONA = Session.getScriptTimeZone();
 const MAX_FOTOS = 40, MAX_MENSAJES = 8, MAX_TAREAS = 40;
 
@@ -45,6 +49,8 @@ const personas_ = () => prop_('PERSONAS', '')
 const claveNueva_ = () => Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
 const permitidos_ = () => prop_('PERMITIDOS', '')
   .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const ninos_ = () => prop_('NINOS', '')
+  .split(',').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 
 // ------------------------------------------------------------------ versículo de la semana
 // "Puestos los ojos en Jesús" (Heb 12:2): una cita por semana del año, de enero a diciembre.
@@ -255,6 +261,8 @@ function doGet(e) {
       case 'datos': return json_(datos_());
       case 'foto': return json_(foto_(p.id));
       case 'fotos_anio': return json_(fotosDelAnio_(p.anio, 40));
+
+      case 'dibujos': return json_(dibujosDe_(p.nino, p.anio));
       case 'tarea_nueva': return json_(cambiarTareas_(ts => {
         const t = String(p.texto || '').trim().slice(0, 120);
         if (t && ts.length < MAX_TAREAS) {
@@ -467,6 +475,7 @@ function datos_() {
     sugeridas: sugeridas,
     mensajes: leer_('MENSAJES', []),
     fotos: leer_('FOTOS', []),
+    dibujos: dibujosDatos_(),
   };
 }
 
@@ -547,24 +556,280 @@ function fotoDelPanel_(id) {
 }
 
 function foto_(id) {
-  if (!fotoDelPanel_(id)) return { error: 'foto' };
-  const token = ScriptApp.getOAuthToken();
+  id = String(id || '');
+  if (!fotoDelPanel_(id) && !esDibujo_(id)) return { error: 'foto' };
   // Drive genera una versión reducida; la tablet es vieja y no necesita el original
+  const b0 = miniatura_(id, 1024);
+  if (b0) return { tipo: b0.getContentType() || 'image/jpeg', data: Utilities.base64Encode(b0.getBytes()) };
+  const b = DriveApp.getFileById(id).getBlob();
+  if (b.getBytes().length > 1500000) return { error: 'grande' };  // aún sin miniatura: la próxima vuelta
+  return { tipo: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+}
+
+/** La miniatura que Drive ya generó, del tamaño pedido (lado mayor en píxeles), o null. */
+function miniatura_(id, tam) {
+  const token = ScriptApp.getOAuthToken();
   try {
     const meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id +
       '?fields=thumbnailLink', { headers: { Authorization: 'Bearer ' + token } }).getContentText());
     if (meta.thumbnailLink) {
-      const r = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s1024'),
+      const r = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s' + tam),
         { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
-      if (r.getResponseCode() === 200) {
-        const b = r.getBlob();
-        return { tipo: b.getContentType() || 'image/jpeg', data: Utilities.base64Encode(b.getBytes()) };
-      }
+      if (r.getResponseCode() === 200) return r.getBlob();
     }
   } catch (e) { console.warn('miniatura ' + id + ': ' + e); }
-  const b = DriveApp.getFileById(id).getBlob();
-  if (b.getBytes().length > 1500000) return { error: 'grande' };  // aún sin miniatura: la próxima vuelta
-  return { tipo: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+  return null;
+}
+
+// ------------------------------------------------------------------ galería de dibujos
+// Correo con asunto "dibujo Ana: El perro volador" y las fotos de los dibujos adjuntas.
+// Cada dibujo queda en Drive, en una carpeta por niño dentro de "Panel de la casa (dibujos)".
+// El panel nunca borra ni mueve esos archivos: las carpetas son el archivo completo;
+// la propiedad DIBUJOS es solo un índice corto de los últimos.
+const TECNICA_DEF = 'Dibujo sobre papel';
+const MAX_INDICE_DIBUJOS = 60, MAX_LIBRO = 100;
+const MESES_ = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+  'octubre', 'noviembre', 'diciembre'];
+
+/** Minúsculas y sin tildes, letra por letra (no cambia el largo del texto ya normalizado). */
+function sinTildes_(s) {
+  return String(s || '').toLowerCase().replace(/[áàäâã]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i')
+    .replace(/[óòöôõ]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n');
+}
+const nfc_ = s => (String.prototype.normalize ? String(s).normalize('NFC') : String(s));
+
+/** El niño de NINOS con ese nombre (sin importar mayúsculas ni tildes), o null. */
+function ninoDe_(x) {
+  const k = sinTildes_(nfc_(String(x || '').replace(/\s+/g, ' ').trim()));
+  return ninos_().find(n => sinTildes_(nfc_(n)) === k) || null;
+}
+
+/** "dibujo Ana: El perro volador", "Dibujo de Ana María Mi casa" → {nino, titulo}; si no es un niño de NINOS, null. */
+function leerDibujo_(asunto) {
+  const m = String(asunto || '').match(/^\s*dibujos?(?:\s+de)?(?=[\s:])[\s:]*(.*)$/i);
+  if (!m) return null;
+  const resto = nfc_(m[1].replace(/\s+/g, ' ').trim()), r = sinTildes_(resto);
+  // el nombre más largo primero: "Ana María" antes que "Ana"
+  const ninos = ninos_().slice().sort((a, b) => b.length - a.length);
+  for (const n of ninos) {
+    const k = sinTildes_(nfc_(n));
+    if (r.indexOf(k) === 0 && (r.length === k.length || /[\s:,.;\-–—]/.test(r.charAt(k.length)))) {
+      const titulo = resto.slice(k.length).replace(/^[\s:,.;\-–—]+/, '').trim().slice(0, 80);
+      return { nino: n, titulo: titulo || 'Sin título' };
+    }
+  }
+  return null;
+}
+
+/** La primera línea del correo, si nombra una técnica ("crayola", "acuarela y marcador"…). */
+function tecnicaDe_(texto) {
+  const l = String(texto || '').split('\n')[0].trim();
+  if (!l || l.length > 60) return TECNICA_DEF;
+  if (!/(^|[^a-z])(crayol|crayon|colores|lapi|marcador|plumon|acuarel|tempera|vinilo|pintura|plastilina|collage|tiza|pastel|carboncillo|lapicero|esfero|oleo|acrilic|recort)/
+    .test(sinTildes_(l))) return TECNICA_DEF;
+  return (l.charAt(0).toUpperCase() + l.slice(1)).slice(0, 40);
+}
+
+function carpetaPorNombre_(padre, nombre) {
+  const it = padre ? padre.getFoldersByName(nombre) : DriveApp.getFoldersByName(nombre);
+  while (it.hasNext()) { const c = it.next(); if (!c.isTrashed()) return c; }
+  return padre ? padre.createFolder(nombre) : DriveApp.createFolder(nombre);
+}
+
+function carpetaDibujos_() {
+  const id = prop_('DIBUJOS_CARPETA', '');
+  if (id) { try { const c = DriveApp.getFolderById(id); if (!c.isTrashed()) return c; } catch (e) { /* se busca o se crea */ } }
+  const c = carpetaPorNombre_(null, CARPETA_DIBUJOS);
+  guardarProp_('DIBUJOS_CARPETA', c.getId());
+  return c;
+}
+
+function carpetaNino_(nino) {
+  const ids = leer_('DIBUJOS_CARPETAS', {});
+  if (ids[nino]) { try { const c = DriveApp.getFolderById(ids[nino]); if (!c.isTrashed()) return c; } catch (e) { /* se busca o se crea */ } }
+  const c = carpetaPorNombre_(carpetaDibujos_(), nino);
+  ids[nino] = c.getId();
+  escribir_('DIBUJOS_CARPETAS', ids);
+  return c;
+}
+
+function extension_(tipo, nombre) {
+  const t = String(tipo || '').toLowerCase().split('/')[1] || '';
+  if (t === 'jpeg' || t === 'jpg') return '.jpg';
+  if (t) return '.' + t;
+  return (String(nombre || '').match(/\.\w+$/) || ['.jpg'])[0].toLowerCase();
+}
+
+/** Guarda los dibujos en la carpeta del niño y los pone al principio del índice. Dentro del candado. */
+function guardarDibujos_(d, imagenes, fecha, tecnica) {
+  const c = carpetaNino_(d.nino), lista = leer_('DIBUJOS', []);
+  const base = fecha + ' ' + d.titulo.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  imagenes.forEach((a, i) => {
+    const f = c.createFile(a.copyBlob().setName(base + (i ? ' ' + (i + 1) : '') + extension_(a.getContentType(), a.getName())));
+    try { f.setDescription(JSON.stringify({ nino: d.nino, titulo: d.titulo, fecha: fecha, tecnica: tecnica })); }
+    catch (e) { console.warn('descripción del dibujo: ' + e); }
+    const x = { id: f.getId(), nino: d.nino, titulo: d.titulo.slice(0, 60), fecha: fecha, t: Date.now() };
+    if (tecnica !== TECNICA_DEF) x.tecnica = tecnica;
+    lista.unshift(x);
+  });
+  escribir_('DIBUJOS', recortarIndice_(lista));
+}
+
+/** El índice guarda los últimos dibujos que quepan en una propiedad (Drive tiene todos). */
+function recortarIndice_(l) {
+  l = l.slice(0, MAX_INDICE_DIBUJOS);
+  while (l.length > 1 && !cabe_(l)) l.pop();
+  return l;
+}
+
+/** Para la tablet: el dibujo nuevo (si llegó en las últimas 48 h) y los últimos 20 para el carrusel. */
+function dibujosDatos_() {
+  const l = leer_('DIBUJOS', []), n = l[0];
+  const nuevo = n && Date.now() - (n.t || 0) < 48 * 3600000
+    ? { id: n.id, nino: n.nino, titulo: n.titulo, fecha: n.fecha, tecnica: n.tecnica || TECNICA_DEF } : null;
+  return { nuevo: nuevo, lista: l.slice(0, 20).map(d => ({ id: d.id, nino: d.nino, titulo: d.titulo, fecha: d.fecha })) };
+}
+
+/** Solo imágenes del índice o de las carpetas de los niños; nunca un archivo cualquiera de Drive. */
+function esDibujo_(id) {
+  if (leer_('DIBUJOS', []).some(d => d.id === id)) return true;
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(id)) return false;
+  const mapa = leer_('DIBUJOS_CARPETAS', {}), carpetas = Object.keys(mapa).map(k => mapa[k]);
+  if (!carpetas.length) return false;
+  try {
+    const f = DriveApp.getFileById(id);
+    if (f.isTrashed() || !/^image\//.test(f.getMimeType())) return false;
+    const ps = f.getParents();
+    while (ps.hasNext()) if (carpetas.indexOf(ps.next().getId()) >= 0) return true;
+  } catch (e) { /* no existe o no hay permiso */ }
+  return false;
+}
+
+/** Los dibujos de una carpeta hechos en ese año, del más viejo al más nuevo. */
+function dibujosDeCarpeta_(c, anio) {
+  const r = [], it = c.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!/^image\//.test(f.getMimeType()) || f.isTrashed()) continue;
+    let info = {};
+    try { info = JSON.parse(f.getDescription() || '{}') || {}; } catch (e) { /* puesto a mano en Drive */ }
+    const mm = String(f.getName()).match(/^(\d{4}-\d{2}-\d{2})\s+(.*)\.\w+$/);
+    const fecha = String(info.fecha || (mm ? mm[1] : Utilities.formatDate(f.getDateCreated(), ZONA, 'yyyy-MM-dd')));
+    if (fecha.slice(0, 4) !== anio) continue;
+    r.push({ id: f.getId(), titulo: String(info.titulo || (mm ? mm[2] : '') || 'Sin título'), fecha: fecha,
+             tecnica: String(info.tecnica || TECNICA_DEF) });
+  }
+  return r.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+}
+
+/** Si son más de max, se escogen repartidos a lo largo del año (el primero y el último siempre). */
+function muestra_(l, max) {
+  if (l.length <= max) return l;
+  const r = [];
+  for (let i = 0; i < max; i++) r.push(l[Math.round(i * (l.length - 1) / (max - 1))]);
+  return r;
+}
+
+/** Acción 'dibujos' (nino, anio): los dibujos de ese niño en ese año, del más viejo al más nuevo, máximo 40. */
+function dibujosDe_(nino, anio) {
+  const n = ninoDe_(nino);
+  anio = /^\d{4}$/.test(String(anio || '')) ? String(anio) : hoy_().slice(0, 4);
+  const id = n && leer_('DIBUJOS_CARPETAS', {})[n];
+  if (!id) return { fotos: [] };
+  const cache = CacheService.getScriptCache(), k = 'dibujos_' + anio + '_' + id, v = cache.get(k);
+  if (v) return JSON.parse(v);
+  const r = { fotos: muestra_(dibujosDeCarpeta_(DriveApp.getFolderById(id), anio), 40)
+    .map(d => ({ id: d.id, titulo: d.titulo, fecha: d.fecha })) };
+  try { cache.put(k, JSON.stringify(r), 10 * 60); } catch (e) { /* muy grande para la caché */ }
+  return r;
+}
+
+// ------------------------------------------------------------------ libro del año (diciembre)
+/**
+ * Arma (o rehace) en la carpeta de cada niño la presentación "Dibujos de Ana 2026", un dibujo por página.
+ * Se puede ejecutar a mano desde el editor; la primera vez pide el permiso de Presentaciones de Google.
+ */
+function armarLibrosDibujos() {
+  const n = librosDibujos_(true);
+  console.log(n ? 'Libros armados: ' + n : 'No hay dibujos de este año en las carpetas de los niños.');
+}
+
+/** Desde revisarCorreo: en diciembre, una vez al día como máximo, arma el libro que falte (uno por día). */
+function libroDelDia_() {
+  try {
+    const hoy = hoy_(), anio = hoy.slice(0, 4);
+    if (hoy.slice(5, 7) !== '12' || prop_('LIBROS_DIA', '') === hoy) return;
+    const hechos = leer_('LIBROS_DIBUJOS', {}), ids = leer_('DIBUJOS_CARPETAS', {});
+    if (!ninos_().some(n => ids[n] && !hechos[n + ' ' + anio])) return;
+    conCandado_(() => guardarProp_('LIBROS_DIA', hoy));   // si se pasa del tiempo, se intenta mañana, no cada 5 minutos
+    librosDibujos_(false);
+  } catch (e) { console.warn('libro de dibujos: ' + e); }
+}
+
+function librosDibujos_(aMano) {
+  const anio = hoy_().slice(0, 4), ids = leer_('DIBUJOS_CARPETAS', {});
+  let armados = 0;
+  ninos_().forEach(n => {
+    const k = n + ' ' + anio, hecho = leer_('LIBROS_DIBUJOS', {})[k];
+    if (!ids[n] || (!aMano && (hecho || armados))) return;   // automático: uno por día, para no pasarse del tiempo
+    const carpeta = DriveApp.getFolderById(ids[n]);
+    const dibujos = muestra_(dibujosDeCarpeta_(carpeta, anio), MAX_LIBRO);
+    if (!dibujos.length) return;
+    const id = armarLibro_(n, anio, dibujos, carpeta, hecho);
+    conCandado_(() => { const h = leer_('LIBROS_DIBUJOS', {}); h[k] = id; escribir_('LIBROS_DIBUJOS', h); });
+    armados++;
+  });
+  return armados;
+}
+
+function fechaLarga_(f) { const p = String(f).split('-'); return Number(p[2]) + ' de ' + (MESES_[Number(p[1]) - 1] || ''); }
+
+function cajaTexto_(pagina, s, x, y, w, h, tam, cursiva) {
+  const caja = pagina.insertTextBox(s, x, y, w, h);
+  const st = caja.getText().getTextStyle();
+  st.setFontFamily('Georgia').setFontSize(tam).setForegroundColor('#16161A');
+  if (cursiva) st.setItalic(true);
+  caja.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.CENTER);
+  return caja;
+}
+
+function armarLibro_(nino, anio, dibujos, carpeta, idViejo) {
+  const inicio = Date.now(), nombre = 'Dibujos de ' + nino + ' ' + anio;
+  let pres = null;
+  if (idViejo) {   // a mano: se rehace la misma presentación (los dibujos no se tocan)
+    try {
+      if (!DriveApp.getFileById(idViejo).isTrashed()) {
+        pres = SlidesApp.openById(idViejo);
+        pres.getSlides().slice(1).forEach(s => s.remove());
+      }
+    } catch (e) { pres = null; }
+  }
+  if (!pres) {
+    pres = SlidesApp.create(nombre);
+    DriveApp.getFileById(pres.getId()).moveTo(carpeta);
+  }
+  const W = pres.getPageWidth(), H = pres.getPageHeight(), margen = 24, pie = 54;
+  const portada = pres.getSlides()[0];
+  portada.getPageElements().forEach(e => e.remove());
+  cajaTexto_(portada, 'Dibujos de ' + nino, 40, H * 0.30, W - 80, 70, 44, true);
+  cajaTexto_(portada, anio, 40, H * 0.30 + 76, W - 80, 44, 26, false);
+  cajaTexto_(portada, dibujos.length === 1 ? '1 dibujo' : dibujos.length + ' dibujos', 40, H * 0.30 + 124, W - 80, 30, 14, false);
+  for (const d of dibujos) {
+    if (Date.now() - inicio > 270000) { console.warn('libro de ' + nino + ': se acabó el tiempo; ejecuta armarLibrosDibujos a mano'); break; }
+    const pag = pres.appendSlide(SlidesApp.PredefinedLayout.BLANK);
+    try {
+      const blob = miniatura_(d.id, 1600) || DriveApp.getFileById(d.id).getBlob();
+      const img = pag.insertImage(blob);
+      const alto = H - margen - pie, e = Math.min((W - 2 * margen) / img.getWidth(), alto / img.getHeight());
+      const w = img.getWidth() * e, h = img.getHeight() * e;
+      img.setWidth(w).setHeight(h).setLeft((W - w) / 2).setTop(margen + (alto - h) / 2);
+    } catch (e) { console.warn('libro, dibujo ' + d.id + ': ' + e); }
+    const txt = d.titulo + ' · ' + fechaLarga_(d.fecha);
+    const caja = cajaTexto_(pag, txt, margen, H - pie, W - 2 * margen, pie - 12, 18, true);
+    caja.getText().getRange(d.titulo.length, txt.length).getTextStyle().setItalic(false).setFontSize(14);
+  }
+  pres.saveAndClose();
+  return pres.getId();
 }
 
 // ------------------------------------------------------------------ correo
@@ -617,6 +882,7 @@ function revisarCorreo() {
     EN_CANDADO_ = false;
     lock.releaseLock();
   }
+  libroDelDia_();   // fuera del candado: puede tardar unos minutos y la tablet debe poder escribir
 }
 
 function remitente_(m) {
@@ -667,7 +933,7 @@ function procesar_(m, yo) {
   // "Tarea Ana", "tarea: leche", "Pendiente Leo: llamar"... con o sin dos puntos
   const mt = asunto.match(/^\s*(?:tareas?|pendientes?|to-?do)\b(.*)$/i);
 
-  // varias fechas de una vez: asunto "Cuentas" (o "Cumpleaños", "Fechas") y una por línea en el texto: "22/02 Cumpleaños de Ana"
+  // varias fechas de una vez: asunto "Cuentas" (o "Cumpleaños", "Fechas") y una por línea en el texto: "10/03 Cumpleaños de Ana"
   if (/^\s*(cuentas?(\s+regresivas?)?|fechas|cumplea(ñ|n)os)\s*:?\s*$/i.test(asunto) && texto) {
     const nuevas = texto.split('\n').map(x => leerFecha_(x.replace(/^[\s\-*•]+/, ''))).filter(Boolean);
     if (nuevas.length) {
@@ -678,6 +944,14 @@ function procesar_(m, yo) {
       });
       return;
     }
+  }
+
+  // "dibujo Ana: El perro volador" con imágenes: a la galería de dibujos (si el nombre no es de NINOS, son fotos)
+  const dib = imagenes.length ? leerDibujo_(asunto) : null;
+  if (dib) {
+    const fecha = Utilities.formatDate(m.getDate(), ZONA, 'yyyy-MM-dd');
+    conCandado_(() => guardarDibujos_(dib, imagenes, fecha, tecnicaDe_(texto)));
+    return;
   }
 
   const mc = asunto.match(/^\s*cuenta(?:\s+regresiva)?\s*:?\s*(.+)$/i);
