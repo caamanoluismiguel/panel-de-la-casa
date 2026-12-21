@@ -19,11 +19,12 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Cielo de esta noche** sobre la casa: fase de la Luna, planetas a simple vista, lluvias de estrellas, eclipses de Luna, encuentros de la Luna con planetas y los pasos de la Estación Espacial; los relojes vibran unos 15 minutos antes de que pase la Estación si no está nublado. Ver [Cielo de esta noche](#cielo-de-esta-noche).
 - **Quién está en el Wi‑Fi** y **quién está en casa** (según los celulares conectados en los últimos 10 minutos). Lo revisa la propia tablet.
 - **Wi‑Fi para invitados**: un código QR en la lista del Wi‑Fi; el invitado lo escanea y queda conectado.
-- **Temporizadores** de 3, 5, 10 y 15 minutos, hasta tres a la vez; suenan fuerte hasta que alguien toque la pantalla.
-- **Aspiradora Xiaomi** (opcional): limpiar, bordes, punto, pausa, a la base y encontrarla, con su batería. La tablet le habla directo por el Wi‑Fi (protocolo miIO), sin nube.
+- **Temporizadores** con nombre (Arroz, Horno, Lavadora, Descanso) de 1 a 30 minutos, hasta tres a la vez; suenan fuerte hasta que alguien toque la pantalla.
+- **Aspiradora Xiaomi** (opcional): limpiar, bordes, punto, pausa, a la base, encontrarla y potencia, con su batería. La tablet le habla directo por el Wi‑Fi (protocolo miIO), sin nube. Hay 5 segundos para arrepentirse antes de que arranque. Una orden sale una sola vez: si la aspiradora no contesta, el panel lo dice y no la repite.
 - **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó. También recibe los mensajes de la familia, permite responderlos y muestra las tareas. Busca mensajes cada 10 minutos, o más tarde si el reloj está quieto.
-- **Cuatro vistas**: horizontal o vertical (gira con la tablet) y "panel" o "foto grande".
-- **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
+- **Mensajes de la familia**: los niños les escriben a los papás desde el panel, los papás responden desde el reloj o el panel, y cada mensaje dice si salió, si el reloj lo recibió y si ya lo respondieron. Hay 5 segundos para deshacerlo. Sin internet se guarda y se repite solo, sin duplicarse.
+- **Cinco páginas** en el menú (Inicio, Tareas, Mensajes, Fotos y Casa), en horizontal o vertical (gira con la tablet). El inicio puede ser de tareas o de foto grande, y cada orientación guarda el suyo.
+- **Color según la hora**: azul en la mañana, naranja en la tarde, violeta al atardecer y rojo sobre negro de 9 p. m. a 6 a. m. A los 10 minutos sin uso queda la foto, o la hora y lo de hoy en letra grande; de noche, solo la hora en rojo tenue con el brillo al mínimo.
 - **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Solo le cree después de que haya visto luz una vez, y le deja de creer si de día dice "oscuro" y la cámara ve luz un minuto seguido. Mientras tanto, o si la tablet no lo da, la luz se mide con la cámara, como antes.
 - **Cámara como sensor** (sin guardar ni enviar imágenes): si alguien pasa, sale del protector; pasar la mano cambia de foto. Con sensor de luz, la cámara se apaga de noche; de día sigue prendida para comprobar el sensor.
 - **Modo fiesta**: cuando una fecha de la cuenta regresiva llega a su día, el panel hace fiesta en pantalla completa: confeti, un sonido corto y las fotos del año. En Fin de año (31/12) hay cuenta de 10 segundos antes de medianoche y "¡Feliz 2027!"; las demás fechas (por ejemplo `Cumpleaños de Ana`) se celebran en la mañana, desde las 7, en cuanto hay luz, con "¡Feliz cumpleaños, Ana!". El sonido dura como mucho 30 s y nunca se repite, y si ningún celular de la familia está en el Wi‑Fi no suena (solo la animación). A los relojes les llega un toque. Las fotos del año pasan unos 3 minutos y el panel vuelve solo a lo normal; un toque o el botón atrás la cierran antes. Si suena un temporizador, sale encima de la fiesta y un toque lo calla. La fiesta no se le atraviesa a quien esté escribiendo o tenga una hoja abierta: empieza cuando termine (la cuenta de Fin de año sí sale siempre, a su hora).
@@ -31,7 +32,7 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Cuida la batería**: si pasa de 45 °C o Android la reporta dañada, aparece un aviso rojo en el panel y llega un toque a los relojes (máximo uno cada 6 horas).
 - **No se queda pegada**: solo redibuja cuando los datos cambian, abre las fotos ya reducidas a la medida de la pantalla (1280 × 800), se recarga sola si la pantalla deja de responder, se rehace entera a las 3:30 a. m. y vuelve a abrirse si la app se cae.
 - **Teclado tranquilo**: en Android 4.0 cada dato que llega a la pantalla cierra el teclado. Mientras escribes, la app guarda lo que llega y lo entrega cuando terminas (o un minuto después de la última tecla).
-- **Se actualiza sola**: cuando hay una versión nueva aparece un aviso con un botón "Actualizar".
+- **Se actualiza sin computador**: cuando hay una versión nueva aparece un aviso; en **Casa → Ajustes** se descarga y se instala.
 
 ## Cómo funciona
 
@@ -119,24 +120,37 @@ Dale también una IP fija a la tablet y ponla en `ips_permitidas` de `config.jso
 
 Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, Drive, correo) e instálala.
 
+### 6. Actualizar la app
+
+`./android/construir.sh` deja en `data/` los dos archivos de la versión: `panel.apk` y `version.json` (número, nombre, tamaño y huella SHA‑256). Súbelos a la carpeta de Drive `Panel de la casa (app)` y la tablet los encuentra en menos de una hora, o de una vez con **Casa → Ajustes → Buscar actualización**.
+
+1. **Actualizar ahora** baja la app por pedazos a través del script. Si se corta el internet, la próxima vez sigue donde iba.
+2. La tablet revisa el tamaño, la huella, que sea esta misma app, que tenga la misma firma y que el número sea mayor. Si algo no coincide, la borra y no la instala.
+3. **Instalar** abre el instalador de Android; hay que tocar **Instalar** en esa pantalla. Si lo cancelas, la descarga se queda lista para otra vez.
+4. "Panel actualizado" solo aparece cuando la tablet arranca de verdad en la versión nueva.
+
+Si el script no ofrece ninguna versión, la tablet la busca en el ayudante, como antes. Y si nada funciona, queda la página `/instalar` del paso 5.
+
 ## Uso diario
 
 | Para | Haz esto |
 |---|---|
-| Agregar una tarea | toca **+ Agregar tarea**, o manda un correo con asunto `Tarea Ana: comprar pan` (o `Tarea: …` para todos; cada línea del cuerpo es otra tarea) |
+| Agregar una tarea | toca **Agregar**, escoge para quién y si es para hoy, mañana o después; o manda un correo con asunto `Tarea Ana: comprar pan` (o `Tarea: …` para todos; cada línea del cuerpo es otra tarea) |
 | Dejar un mensaje | manda un correo al alias; el asunto es el título. Las firmas automáticas ("Enviado desde mi iPhone", "Obtener Outlook para…") no salen en el panel; una firma con tu nombre y tu cargo sí, a menos que vaya después de una línea con `--` |
 | Mandar fotos | correo con las fotos adjuntas; el asunto es el pie de foto |
 | Guardar un dibujo de los niños | correo con asunto `dibujo Ana: El perro volador` y la foto del dibujo adjunta |
 | Agregar una cuenta regresiva | correo con asunto `cuenta: 24/12 Nochebuena` (cada año) o `cuenta: 20/06/2027 Viaje` (una vez) |
 | Agregar varias fechas de una vez | correo con asunto `Cumpleaños` (o `Cuentas`) y una fecha por línea, día/mes: `10/03 Cumpleaños de Ana`. Caben unas 80; si alguna no cabe o no existe (como `12/25`), el panel te lo dice en un mensaje y las que ya estaban se quedan |
-| Marcar o desmarcar | toca la tarea |
-| Agregar una tarea sugerida | toca la fila gris (**+**); la **×** la esconde por hoy |
-| Ver fotos en grande | toca la foto; los lados pasan de foto, **Cerrar** vuelve |
-| Cambiar de vista | botón **Ampliar foto / Ver panel** en la esquina de la foto, o gira la tablet |
-| Ver el Wi‑Fi, la versión, la batería y la cámara | toca la línea del Wi‑Fi |
-| Darle el Wi‑Fi a un invitado | en la lista del Wi‑Fi, toca **Mostrar el código** |
-| Poner un temporizador | **Temporizador** (arriba de las tareas) y los minutos; **Apagar** cuando suene |
-| Manejar la aspiradora | **Aspiradora** (arriba de las tareas) |
+| Marcar, borrar o pasar a hoy | toca la tarea para marcarla; en **Tareas**, la **×** la borra (se puede deshacer) y **Para hoy** adelanta las de otro día |
+| Agregar una tarea sugerida | en **Tareas**, abajo: **Agregar**; la **×** la esconde por hoy |
+| Escribirle a alguien | **Mensajes → Escribir**: para quién, quién escribe y una frase o tu texto |
+| Ver fotos en grande | toca la foto, o entra a **Fotos** (Familia y Dibujos); **Anterior** y **Siguiente** pasan de foto |
+| Cambiar de vista | botón **Foto grande / Ver tareas** sobre la foto, o en **Ajustes**; también al girar la tablet |
+| Ver quién está y qué hay en el Wi‑Fi | **Casa → Quién está** |
+| Ver la versión, la batería, la luz y la cámara | **Casa → Ajustes** |
+| Darle el Wi‑Fi a un invitado | **Casa → Wi‑Fi invitados** muestra el código |
+| Poner un temporizador | **Casa → Temporizador**: el nombre y los minutos; **Apagar** cuando suene |
+| Manejar la aspiradora | **Casa → Aspiradora** |
 | Mandar un aviso desde el reloj | abre **Panel** en el reloj: **Dictar**, **Escribir** o una frase rápida |
 | Responder desde el reloj | toca **Responder** en la notificación y escoge una frase, dicta o escribe. Dice **Enviado** solo cuando Google lo confirma |
 | Un mensaje que no salió | abre **Panel** en el reloj: queda en **Sin enviar** con **Reintentar** |
@@ -147,7 +161,7 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 Lo calcula el script de Google con las coordenadas `LAT` y `LON` (por defecto Bogotá), sin depender del computador ni de servicios de astronomía. La tablet recibe unas frases ya escritas (unos 600 bytes) y las muestra:
 
 - **Reloj de noche**: una línea tenue bajo la fecha, por ejemplo "Gibosa creciente 93 % · Saturno al suroeste (alto) · Estación hoy 6:21 p. m.".
-- **Panel de día**: el próximo evento bajo la fecha, por ejemplo "Cielo: mié 23 dic 8:28 p. m. · Luna llena".
+- **De día**: en **Casa → Cielo de hoy**, el próximo evento, la fase de la Luna dibujada y los planetas.
 
 | Qué | Cómo se calcula | Precisión |
 |---|---|---|
@@ -268,7 +282,7 @@ La app se construye solo en la carpeta original del proyecto: otra copia crea su
 
 **Para devolver el script:** pega los dos archivos guardados en el editor y guarda (la revisión del correo usa ese código); luego, en **Gestionar implementaciones → Editar**, escoge la versión anterior. Las tareas, los mensajes y las fotos se quedan. Si ya tenías más de 20 fechas, la versión anterior corta la lista cuando agregues otra. La versión anterior no conoce los mensajes de la casa ni las tareas para otro día: los mensajes quedan guardados sin mostrarse y esas tareas se ven como si fueran de hoy.
 
-**Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Vuelve al código anterior (`git checkout main`, o el commit que servía) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
+**Para devolver la app:** no instales el `panel.apk` viejo encima, porque Android puede rechazar una versión con número menor. Anota antes de publicar qué commit tiene instalado la tablet (`git rev-parse --short HEAD`). Vuelve a ese commit (`git checkout` y su número; `main` ya tiene la versión nueva) en la carpeta original y corre `./android/construir.sh`: sale con número nuevo y la misma llave. La app nueva y el script anterior, o al revés, funcionan juntos.
 
 ## Pruebas
 
@@ -277,6 +291,8 @@ node --test pruebas/*.test.js    # Node 22 o más nuevo, sin instalar nada
 ```
 
 Corren el script de Google y la lógica de la pantalla en el computador, con Gmail, Drive y Presentaciones de mentiras, un reloj que se puede mover y dos consultas que se atraviesan; no tocan tu cuenta ni la tablet. `SCRIPT_VIEJO=carpeta APP_VIEJA=panel.html node --test pruebas/guardar.test.js` prueba la mezcla con una versión anterior. Si hay un JDK, también prueban la cola que cuida el teclado. Lo que no prueban: cómo se ve la pantalla, y el teclado y los sonidos en la tablet de verdad.
+
+**Mirar la pantalla en el computador.** `node pruebas/capturas.js carpeta` saca una imagen de cada pantalla con datos inventados, en las dos orientaciones, de día y de noche, y avisa si un botón mide menos de 52 px o algo se sale. Necesita [Playwright](https://playwright.dev) (`PLAYWRIGHT=ruta` si está en otra carpeta). `pruebas/pagina.test.js` revisa que la página solo use la sintaxis y el CSS que Android 4.0 conoce. Nada de eso reemplaza mirarla en la tablet. `SCRIPT_NUEVO=carpeta` prueba los mensajes contra otra copia del script.
 
 ## Soporte de pared
 
