@@ -37,3 +37,14 @@ test('la app de verdad se firma con la misma llave de siempre', () => {
   assert.match(s, /^KS=\.\.\/android\/panel\.keystore; CLAVEKS=\$\(cat \.\.\/android\/\.clave-keystore\)$/m);
   assert.match(s, /sign --ks "\$KS" --ks-pass "pass:\$CLAVEKS" --out "\$SALIDA"/);
 });
+
+test('contrato con el script: el reloj se identifica como nuevo y sus ids sirven para tareas y mensajes', () => {
+  const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(leer('reloj/src/casa/reloj/Google.java'), /"\?v=2&a="/, 'sin v=2 el script borra al entregar y esconde las tareas de otros días');
+  const cola = leer('reloj/src/casa/reloj/Cola.java'), gs = leer('google/Codigo.gs');
+  const re = n => new RegExp(gs.match(new RegExp('const ' + n + ' = /(.+)/;'))[1]);
+  const m = cola.match(/new byte\[(\d+)\][\s\S]*?new StringBuilder\("(\w*)"\)[\s\S]*?"%02x"/);
+  assert.ok(m, 'cambió la forma de armar los ids');
+  const id = m[2] + 'a0'.repeat(Number(m[1]));
+  assert.match(id, re('ID_TABLETA_')); assert.match(id, re('ID_CHARLA_'));
+});

@@ -33,7 +33,7 @@ final class Google implements Envio.Red {
         Envio.Respuesta r = new Envio.Respuesta();
         HttpURLConnection h = null;
         try {
-            StringBuilder u = new StringBuilder(BuildConfig.URL_SCRIPT + "?a=" + accion + "&k=" + cod(BuildConfig.CLAVE));
+            StringBuilder u = new StringBuilder(BuildConfig.URL_SCRIPT + "?v=2&a=" + accion + "&k=" + cod(BuildConfig.CLAVE));   // v=2: confirma lo que recibe y sabe de tareas para otro día
             for (int i = 0; i + 1 < params.length; i += 2) u.append('&').append(params[i]).append('=').append(cod(params[i + 1]));
             // Google hace el trabajo en la primera dirección y entrega la respuesta en otra. Se sigue a mano para
             // saber si la petición alcanzó a salir: después de la primera conexión, una falla ya no prueba nada.

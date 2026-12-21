@@ -77,7 +77,7 @@ public class Revisar extends BroadcastReceiver {
 
         // Android da un minuto para todo esto
         final Google g = new Google(50000);
-        Envio.Respuesta r = g.pedir("toques", "v", "2");
+        Envio.Respuesta r = g.pedir("toques");
         if (!r.llego) return;
         JSONArray ts = ((JSONObject) r.crudo).optJSONArray("toques");
         List<Bandeja.Carta> cartas = new ArrayList<>();

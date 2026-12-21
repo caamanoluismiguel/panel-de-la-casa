@@ -21,7 +21,7 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Wi‑Fi para invitados**: un código QR en la lista del Wi‑Fi; el invitado lo escanea y queda conectado.
 - **Temporizadores** de 3, 5, 10 y 15 minutos, hasta tres a la vez; suenan fuerte hasta que alguien toque la pantalla.
 - **Aspiradora Xiaomi** (opcional): limpiar, bordes, punto, pausa, a la base y encontrarla, con su batería. La tablet le habla directo por el Wi‑Fi (protocolo miIO), sin nube.
-- **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó.
+- **Avisos desde el reloj**: una app para Galaxy Watch (Wear OS) en [`reloj/`](reloj/) manda un aviso dictado o una frase rápida; en el panel suena y aparece con el nombre de quien lo mandó. También recibe los mensajes de la familia, permite responderlos y muestra las tareas. Busca mensajes cada 10 minutos, o más tarde si el reloj está quieto.
 - **Cuatro vistas**: horizontal o vertical (gira con la tablet) y "panel" o "foto grande".
 - **Noche**: tema oscuro de 9 p. m. a 6 a. m. y, sin uso, solo la hora en rojo tenue con el brillo al mínimo.
 - **Sensor de luz**: si la tablet se lo da a la app, con él sabe si apagaron la luz (pasa al reloj de noche) y ajusta el brillo a la luz del cuarto. Solo le cree después de que haya visto luz una vez, y le deja de creer si de día dice "oscuro" y la cámara ve luz un minuto seguido. Mientras tanto, o si la tablet no lo da, la luz se mide con la cámara, como antes.
@@ -138,6 +138,8 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Poner un temporizador | **Temporizador** (arriba de las tareas) y los minutos; **Apagar** cuando suene |
 | Manejar la aspiradora | **Aspiradora** (arriba de las tareas) |
 | Mandar un aviso desde el reloj | abre **Panel** en el reloj: **Dictar**, **Escribir** o una frase rápida |
+| Responder desde el reloj | toca **Responder** en la notificación y escoge una frase, dicta o escribe. Dice **Enviado** solo cuando Google lo confirma |
+| Un mensaje que no salió | abre **Panel** en el reloj: queda en **Sin enviar** con **Reintentar** |
 | Salir de cualquier cosa | el botón **atrás** de la tablet siempre cierra lo que esté abierto |
 
 ## Cielo de esta noche

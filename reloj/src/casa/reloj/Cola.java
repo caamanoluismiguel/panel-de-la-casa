@@ -53,11 +53,11 @@ final class Cola {
 
     Cola(Guardado.Caja caja) { this.caja = caja; }
 
-    /** Cumple [A-Za-z0-9_-]{8,40}. */
+    /** Sirve para mensajes ([A-Za-z0-9_-]{8,40}) y para tareas (^t[a-z0-9]{9,30}$): el script rechaza otra forma. */
     static String idNuevo() {
         byte[] b = new byte[10];
         new SecureRandom().nextBytes(b);
-        StringBuilder s = new StringBuilder("r");
+        StringBuilder s = new StringBuilder("t");
         for (byte x : b) s.append(String.format("%02x", x & 0xff));
         return s.toString();
     }
