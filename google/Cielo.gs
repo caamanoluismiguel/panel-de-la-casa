@@ -381,13 +381,14 @@ function cieloPlanetaTxt_(x) {
 }
 
 // ------------------------------------------------------------------ lluvias de estrellas
-/** La próxima lluvia cuya noche de máximo empieza entre hoy y dentro de `dias` días. */
+const CIELO_LLUVIA_MS = 8 * 3600000;   // la noche del máximo se cuenta de las 10 p. m. a las 6 a. m.
+/** La lluvia de esta noche (también después de medianoche, hasta el amanecer), o la próxima de aquí a `dias` días. */
 function cieloLluvia_(ms, dias) {
   const hoy = cieloDiaMs_(ms, 0), y = cieloLocal_(ms).getUTCFullYear();
   let mejor = null;
   [y, y + 1].forEach(an => CIELO_LLUVIAS.forEach((l, n) => {
     const t = Date.UTC(an, l[1] - 1, l[2], 22) - cieloZona_(Date.UTC(an, l[1] - 1, l[2], 12)) * 60000;   // 10 p. m. de la casa
-    if (t >= hoy && t < hoy + dias * 86400000 && (!mejor || t < mejor.t)) mejor = { n: n, t: t };
+    if (t + CIELO_LLUVIA_MS > ms && t < hoy + dias * 86400000 && (!mejor || t < mejor.t)) mejor = { n: n, t: t };
   }));
   if (!mejor) return null;
   const l = CIELO_LLUVIAS[mejor.n];
@@ -599,7 +600,7 @@ function cieloEventos_(lento, ahora, nubes) {
   if (lento.lluvia) {
     const l = CIELO_LLUVIAS[lento.lluvia.n], brillante = lento.lluvia.luna > 50;
     ev.push({ tipo: 'lluvia', id: 'lluvia-' + l[0] + '-' + cieloFechaTxt_(lento.lluvia.t), t: lento.lluvia.t,
-      f: lento.lluvia.t + 8 * 3600000, hora: false, corto: l[0],
+      f: lento.lluvia.t + CIELO_LLUVIA_MS, hora: false, corto: l[0],
       texto: l[0] + ': hasta ' + lento.lluvia.porHora + ' meteoros/h en cielo oscuro, ' + l[5] + (brillante ? ', con Luna' : ', sin Luna'),
       aviso: cieloCorta_('Esta noche: ' + l[0] + ', hasta ' + lento.lluvia.porHora + '/h en cielo oscuro, ' + l[5]) });
   }
