@@ -542,36 +542,47 @@ function avisar(t,sinDeshacer){$("avisotxt").innerHTML=esc(t);$("deshacer").styl
 function ocultarAviso(){$("aviso").style.display="none";}
 function deshacer(){clearTimeout(tBorrar);if(borrada){D.tareas.splice(borrada.i,0,borrada.t);borrada=null;render();}ocultarAviso();}
 /* ---------- cámara como sensor: luz del cuarto, alguien pasa, gesto de la mano */
-var CAM={ok:null,luz:-1,oscuro:false,err:"",activa:true};
+var CAM={ok:null,luz:-1,t:0,oscuro:false,err:"",activa:true};
 function modoReloj(){return esNoche()||CAM.oscuro;}
 /* sensor de luz de la tablet: si Fire OS lo entrega, la cámara no hace falta para saber si apagaron la luz */
-/* El sensor solo se usa después de que haya visto luz (más de 15 lux) al menos una vez:
-   uno que no manda lecturas, o que siempre da 0, no puede dejar el panel a oscuras de día.
-   Mientras tanto, la luz la sigue midiendo la cámara, como antes. */
-var LUZ={hay:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),sensor:false,lux:-1,confiable:false};
-try{LUZ.confiable=localStorage.getItem("luzConfiable")=="1";}catch(e){}
+/* El sensor solo se usa después de que haya visto luz (más de 15 lux) al menos una vez, y puede perder la confianza:
+   si de día dice "oscuro" y la cámara ve luz un minuto seguido, manda la cámara, y al sensor no se le vuelve a creer
+   hasta una hora después, si ve luz otra vez. Que calle es normal (solo avisa cuando la luz cambia): el silencio cuenta
+   únicamente de día, a oscuras, durante una hora y sin cámara que pueda comprobar. */
+var LUZ={hay:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),sensor:false,lux:-1,confiable:false,t:0,duda:0,contra:0,ciego:0};
+try{LUZ.confiable=localStorage.getItem("luzConfiable")=="1";LUZ.duda=+localStorage.getItem("luzDuda")||0;}catch(e){}
 LUZ.sensor=LUZ.hay&&LUZ.confiable;
 function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;
   if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
   if(!CAM.oscuro&&antes&&enMarco&&$("marco").className=="reloj"){salirMarco();}}
 window.luzSensor=function(lux){
   if(lux<0){LUZ.hay=LUZ.sensor=false;revisarCamara();return;}   /* no hay sensor: sigue la cámara */
-  LUZ.lux=lux;
-  if(!LUZ.confiable&&lux>15){LUZ.confiable=true;try{localStorage.setItem("luzConfiable","1");}catch(e){}}
+  LUZ.lux=lux;LUZ.t=+new Date();
+  if(!LUZ.confiable&&lux>15&&LUZ.t-LUZ.duda>=3600000){LUZ.confiable=true;try{localStorage.setItem("luzConfiable","1");}catch(e){}}
   LUZ.sensor=LUZ.hay&&LUZ.confiable;
   if(!LUZ.sensor){revisarCamara();return;}               /* todavía no ha visto luz: manda la cámara */
   if(!CAM.oscuro&&lux<5)cuartoOscuro(true);              /* apagaron la luz (umbral por ajustar en la tablet) */
   else if(CAM.oscuro&&lux>15)cuartoOscuro(false);        /* la prendieron */
   if(!enMarco&&!SONANDO&&!FIESTA.activa)brillo(-1);                      /* el brillo sigue la luz del cuarto */
   revisarCamara();};
-/* la cámara solo queda prendida de día y con luz; sin sensor de luz, siempre (mide la luz) */
-function revisarCamara(){var quiere=!LUZ.sensor||!modoReloj();
+/* se mira cada segundo: ¿el sensor dice que está oscuro en pleno día y no es cierto? */
+function revisarSensor(){var ahora=+new Date();
+  if(!LUZ.sensor||!CAM.oscuro||esNoche()){LUZ.contra=LUZ.ciego=0;return;}
+  if(CAM.ok!==false&&ahora-CAM.t<30000){LUZ.ciego=0;      /* la cámara está midiendo: ella comprueba */
+    if(CAM.luz<=35){LUZ.contra=0;return;}
+    LUZ.contra=LUZ.contra||ahora;if(ahora-LUZ.contra<60000)return;}
+  else{LUZ.contra=0;LUZ.ciego=LUZ.ciego||ahora;if(ahora-Math.max(LUZ.ciego,LUZ.t)<3600000)return;}
+  LUZ.confiable=LUZ.sensor=false;LUZ.contra=LUZ.ciego=0;LUZ.duda=ahora;
+  try{localStorage.setItem("luzConfiable","0");localStorage.setItem("luzDuda",""+ahora);}catch(e){}
+  cuartoOscuro(false);revisarCamara();}
+/* con sensor de luz la cámara se apaga de noche; de día sigue prendida aunque esté oscuro, para comprobar el sensor */
+function revisarCamara(){var quiere=!LUZ.sensor||!esNoche();
   if(quiere!==CAM.activa){CAM.activa=quiere;if(window.Panel&&Panel.camaraActiva)Panel.camaraActiva(quiere);}}
 window.camara=function(tipo,v){
   var ahora=+new Date();
   if(tipo=="error"){CAM.ok=false;CAM.err=v;return;}
   CAM.ok=true;
-  if(tipo=="luz"){CAM.luz=+v;
+  if(tipo=="luz"){CAM.luz=+v;CAM.t=ahora;
     if(LUZ.sensor)return;                                   /* manda el sensor de luz */
     var antes=CAM.oscuro;
     if(!CAM.oscuro&&CAM.luz<18)CAM.oscuro=true;            /* apagaron la luz */
@@ -1042,6 +1053,7 @@ function tic(){
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
   revisarCamara();
+  revisarSensor();
   var vs=verSugeridas();if(sugVisibles!==null&&vs!==sugVisibles&&D&&D.sugeridas&&D.sugeridas.length)render();sugVisibles=vs;
 
   if(OBRA.id&&(SONANDO||modoReloj()))cerrarObra();

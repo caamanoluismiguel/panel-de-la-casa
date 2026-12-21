@@ -12,8 +12,9 @@ process.env.TZ = 'America/Bogota';
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 
 const GOOGLE = path.join(__dirname, '..', 'google');
-const CODIGO = ['Codigo.gs', 'Cielo.gs']
-  .map(f => new vm.Script(fs.readFileSync(path.join(GOOGLE, f), 'utf8'), { filename: f }));
+const leidos = {};
+const codigoDe = dir => leidos[dir] || (leidos[dir] = ['Codigo.gs', 'Cielo.gs']
+  .map(f => new vm.Script(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f })));
 const ALIAS = 'casa+panel@example.com';
 
 const hora = s => Date.parse(s + (s.length === 16 ? ':00' : '') + '-05:00');   // hora de Bogotá
@@ -33,8 +34,10 @@ function fecha(d, formato) {
   return f[formato];
 }
 
+/** o: {ahora, google: carpeta con otra versión del script} */
 function casa(props, o) {
   o = o || {};
+  const CODIGO = codigoDe(o.google || GOOGLE);
   const c = {
     props: Object.assign({ ALIAS: ALIAS, PERMITIDOS: 'ana@example.com,leo@example.com', PERSONAS: 'Ana,Leo', CLAVE: 'k'.repeat(64) }, props),
     ahora: hora(o.ahora || '2026-12-21T10:00'),

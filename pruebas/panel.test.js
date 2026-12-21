@@ -1,47 +1,9 @@
 /** La lógica de android/assets/panel.html en node:vm, con una página de mentiras (no prueba cómo se ve). */
-process.env.TZ = 'America/Bogota';
 const test = require('node:test'), assert = require('node:assert/strict');
-const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const { hora } = require('./arnes.js');
 
-const HTML = fs.readFileSync(path.join(__dirname, '../android/assets/panel.html'), 'utf8');
-const JS = new vm.Script(HTML.match(/<script>([\s\S]*)<\/script>/)[1], { filename: 'panel.html' });
+const { panel, HTML } = require('./pantalla.js');
 
-function panel(cuando, o) {
-  o = o || {};
-  const p = { ahora: hora(cuando), brillo: null, alarma: false, musica: '', escribiendo: [], guardado: Object.assign({}, o.guardado) };
-  const elementos = {}, cbs = [];
-  const elemento = () => {
-    const oyentes = {};
-    return { style: {}, className: '', innerHTML: '', value: '', offsetHeight: 10, firstChild: { style: {} }, parentNode: { style: {} },
-      getAttribute: () => null, setAttribute() {}, getElementsByTagName: () => [],
-      addEventListener: (t, f) => { (oyentes[t] = oyentes[t] || []).push(f); },
-      dispara(t, ev) { if (this['on' + t]) this['on' + t](ev || {}); (oyentes[t] || []).forEach(f => f.call(this, ev || {})); },
-      focus() { this.dispara('focus'); }, blur() { this.dispara('blur'); } };
-  };
-  p.$ = id => elementos[id] || (elementos[id] = elemento());
-  class Fecha extends Date {
-    constructor(...a) { if (a.length) super(...a); else super(p.ahora); }
-    static now() { return p.ahora; }
-  }
-  const datos = { actualizado: new Date(p.ahora).toISOString(), personas: ['Ana', 'Leo'], tareas: [], mensajes: [], fotos: [], cuentas: o.cuentas || [] };
-  const Panel = { pedir: (a, params, id) => cbs.push({ a: a, id: id }), ultimo: () => JSON.stringify(datos), version: () => '1|prueba',
-    brillo: v => { p.brillo = v; }, alarma: s => { p.alarma = s; }, alarmaSonando: () => p.alarma, musica: m => { p.musica = m; },
-    hayLuz: () => !!o.sensor };
-  if (!o.appVieja) Panel.escribiendo = si => p.escribiendo.push(si);
-  const g = { Date: Fecha, console: console, Panel: Panel, location: { hash: '' }, innerWidth: 1280, innerHeight: 800,
-    document: { getElementById: p.$, body: { className: '' }, addEventListener() {} },
-    localStorage: { getItem: k => k in p.guardado ? p.guardado[k] : null, setItem: (k, v) => { p.guardado[k] = String(v); } },
-    setInterval: () => 1, setTimeout: () => 1, clearInterval() {}, clearTimeout() {} };
-  g.window = g;
-  vm.createContext(g); JS.runInContext(g);
-  p.g = g; p.pedidos = cbs;
-  p.js = s => vm.runInContext(s, g);
-  p.pasa = seg => { p.ahora += seg * 1000; g.tic(); };
-  p.seVe = id => p.$(id).style.display === 'block';
-  p.toca = id => p.$(id).onclick({ stopPropagation() {} });
-  return p;
-}
 const HOY = [{ nombre: 'Nochebuena', dias: 0 }], FIN = [{ nombre: 'Fin de año', dias: 0 }];
 const conTempo = cuando => ({ tempos: JSON.stringify([{ min: 3, fin: hora(cuando), id: 1 }]) });
 
@@ -162,4 +124,67 @@ test('con una app que no tiene el aviso nuevo, la página funciona igual', () =>
   const p = panel('2026-12-22T10:00', { appVieja: true });
   p.toca('agregar'); p.$('nuevatxt').value = 'pan'; p.toca('guardar');
   assert.ok(!p.seVe('nueva'));
+});
+
+// ---------------------------------------------------------------- ¿se le puede creer al sensor de luz?
+const VIO = { sensor: true, guardado: { luzConfiable: '1' } };
+/** Pasan los segundos con la cámara midiendo `camara` cada 3 s (si está prendida). */
+const conCamara = (p, seg, camara) => { for (let i = 0; i < seg; i++) { p.pasa(1); if (i % 3 === 0 && p.js('CAM.activa')) p.g.camara('luz', String(camara)); } };
+const oscuro = p => p.seVe('marco') && p.$('marco').className === 'reloj';
+
+test('sensor pegado en 0 de día: la cámara lo desmiente, vuelve el panel y se le quita la confianza guardada', () => {
+  const p = panel('2026-12-22T10:00', VIO);
+  p.g.luzSensor(200); p.g.luzSensor(0);
+  assert.ok(oscuro(p)); assert.equal(p.js('CAM.activa'), true, 'de día la cámara sigue prendida para comprobar');
+  conCamara(p, 30, 200); assert.ok(oscuro(p), 'no se apura');
+  conCamara(p, 45, 200); assert.ok(!oscuro(p));
+  assert.equal(p.js('LUZ.sensor'), false); assert.notEqual(p.guardado.luzConfiable, '1');
+  conCamara(p, 600, 200); p.g.luzSensor(0); assert.ok(!oscuro(p), 'no parpadea');
+  p.g.luzSensor(300); p.g.luzSensor(0); assert.ok(!oscuro(p), 'no se le vuelve a creer enseguida');
+});
+
+test('sensor mudo desde la madrugada: al amanecer la cámara lo desmiente', () => {
+  const p = panel('2026-12-22T05:00', VIO);
+  p.g.luzSensor(1); p.pasa(1); assert.ok(oscuro(p)); assert.equal(p.js('CAM.activa'), false);
+  p.ahora = hora('2026-12-22T06:00'); p.pasa(1); assert.equal(p.js('CAM.activa'), true);
+  conCamara(p, 90, 180); assert.ok(!oscuro(p));
+});
+
+test('cuarto oscuro de verdad de día: el reloj se queda, aunque el sensor calle horas', () => {
+  const p = panel('2026-12-22T10:00', VIO);
+  p.g.luzSensor(200); p.g.luzSensor(0);
+  conCamara(p, 3 * 3600, 6);
+  assert.ok(oscuro(p)); assert.equal(p.js('LUZ.sensor'), true); assert.equal(p.guardado.luzConfiable, '1');
+  p.g.luzSensor(200); assert.ok(!oscuro(p));
+});
+
+test('sin cámara que pueda comprobar: el silencio largo a oscuras de día sí cuenta, uno corto no', () => {
+  const p = panel('2026-12-22T10:00', VIO);
+  p.g.camara('error', 'no hay');
+  p.g.luzSensor(200); p.g.luzSensor(0);
+  for (let i = 0; i < 50; i++) p.pasa(60);
+  assert.ok(oscuro(p));
+  for (let i = 0; i < 15; i++) p.pasa(60);
+  assert.ok(!p.js('CAM.oscuro')); assert.equal(p.js('LUZ.sensor'), false);
+});
+
+test('silencio con luz: es normal, no se le quita la confianza', () => {
+  const p = panel('2026-12-22T10:00', VIO);
+  p.g.luzSensor(200); conCamara(p, 5 * 3600, 120);
+  assert.equal(p.js('LUZ.sensor'), true); assert.equal(p.js('CAM.oscuro'), false);
+});
+
+test('de noche un sensor sano trabaja sin cámara, y nadie lo desmiente', () => {
+  const p = panel('2026-12-22T20:59', VIO);
+  p.g.luzSensor(100); p.ahora = hora('2026-12-22T21:00'); p.pasa(1);
+  assert.equal(p.js('CAM.activa'), false); assert.ok(p.seVe('marco') || p.js('modoReloj()'));
+  p.g.luzSensor(0); for (let i = 0; i < 400; i++) p.pasa(60);
+  assert.equal(p.js('LUZ.sensor'), true);
+});
+
+test('después de una hora el sensor recupera la confianza si vuelve a ver luz', () => {
+  const p = panel('2026-12-22T10:00', VIO);
+  p.g.luzSensor(200); p.g.luzSensor(0); conCamara(p, 90, 200);
+  p.ahora += 3600 * 1000; p.g.luzSensor(150);
+  assert.equal(p.js('LUZ.sensor'), true); assert.equal(p.guardado.luzConfiable, '1');
 });
