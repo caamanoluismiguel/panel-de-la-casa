@@ -815,14 +815,15 @@ function msjDe(id){for(var i=0;i<MSJ.length;i++)if(MSJ[i].id==id)return MSJ[i];r
 function esEntrante(m){for(var i=0;i<m.para.length;i++)if(esNino(m.para[i]))return true;return !!(m.re&&MIOS.indexOf(m.re)>=0&&MIOS.indexOf(m.id)<0);}
 function cuandoFue(t){var d=local(new Date(t)),f=d.getFullYear()+"-"+dos(d.getMonth()+1)+"-"+dos(d.getDate());
   return f==fechaISO(0)?horaDe(t):f==fechaISO(-1)?"ayer, "+horaDe(t):DIAS[d.getDay()]+" "+d.getDate()+", "+horaDe(t);}
-function entrantes(){
+/* sinHora: esto corre cada segundo, y armar la hora de cada mensaje le pregunta varias veces a Java */
+function entrantes(sinHora){
   var r=[],c=charla(),i,m;
-  for(i=c.length-1;i>=0;i--){m=c[i];if(esEntrante(m))r.push({k:"c"+m.id,id:m.id,charla:true,de:m.de,para:y(m.para),hora:cuandoFue(m.t),tit:m.texto,txt:m.texto,re:m.re,nuevo:LEIDOS.indexOf("c"+m.id)<0&&MIOS.indexOf(m.id)<0});}
+  for(i=c.length-1;i>=0;i--){m=c[i];if(esEntrante(m))r.push({k:"c"+m.id,id:m.id,charla:true,de:m.de,para:y(m.para),hora:sinHora?"":cuandoFue(m.t),tit:m.texto,txt:m.texto,re:m.re,nuevo:LEIDOS.indexOf("c"+m.id)<0&&MIOS.indexOf(m.id)<0});}
   var ms=D&&D.mensajes||[];
   for(i=0;i<ms.length;i++){m=ms[i];if(porBorrar(m.id))continue;
     r.push({k:"m"+m.id,id:m.id,charla:false,de:m.de,para:"",hora:m.fecha,tit:m.asunto||m.texto,txt:m.asunto?m.texto||"":m.texto,sinAsunto:!m.asunto,nuevo:LEIDOS.indexOf("m"+m.id)<0});}
   return r;}
-function nuevos(){var l=entrantes(),r=[];for(var i=0;i<l.length;i++)if(l[i].nuevo)r.push(l[i]);return r;}
+function nuevos(){var l=entrantes(true),r=[];for(var i=0;i<l.length;i++)if(l[i].nuevo)r.push(l[i]);return r;}
 function entrante(k){var l=entrantes();for(var i=0;i<l.length;i++)if(l[i].k==k)return l[i];return null;}
 /* un mensaje nuevo suena y saca al panel del protector; de noche no: el reloj lo dice en rojo y se ve en la mañana */
 function revisarNuevos(){
@@ -980,7 +981,7 @@ function cargar(){var ahora=+new Date();
   cargando=ultimaCarga=ahora;var antes=cambios;
   pedir("datos",{},function(ok,datos){cargando=0;if(ok&&antes!=cambios)return cargar();if(ok&&datos&&!datos.error)ponerDatos(datos,false);estado(ok,datos);});}
 /* una lista con algo roto no puede dejar la pantalla muerta: eso se salta */
-function sanos(d){var ks=["personas","ninos","charla","tareas","sugeridas","mensajes","cuentas","fotos"],i,j,l,r;
+function sanos(d){var ks=["personas","ninos","charla","tareas","sugeridas","mensajes","cuentas","fechas","fotos"],i,j,l,r;
   for(i=0;i<ks.length;i++){l=d[ks[i]];if(l==null)continue;r=[];
     if(l instanceof Array)for(j=0;j<l.length;j++)if(l[j]&&(ks[i]!="charla"||l[j].id&&l[j].para instanceof Array))r.push(l[j]);
     d[ks[i]]=r;}
@@ -1078,7 +1079,7 @@ PAGINAS.versiculo=function(){var v=D&&D.verso;if(!v)return {t:"Versículo de la 
   var t=v.texto?"“"+v.texto+"”":v.tema||"";
   return {t:"Versículo de la semana",c:'<div class="c lar"><p class="se" style="font-size:'+(t.length>260?30:40)+'px;line-height:1.14;margin:10px 0">'+esc(t)+'</p><p class="a g" style="font-size:20px">'+esc(v.cita)+"</p>"+(v.texto&&v.tema?'<p class="m">'+esc(v.tema)+"</p>":"")+"</div>"};};
 PAGINAS.fechas=function(){
-  var cs=D&&D.cuentas||[],c=D&&D.clima,h='<div class="dos"><div class="c">',i,x;
+  var cs=D&&(D.fechas||D.cuentas)||[],c=D&&D.clima,h='<div class="dos"><div class="c">',i,x;
   if(!cs.length)h+='<div class="vacia">No hay fechas. Mándalas por correo con el asunto «cuenta: 24/12 Nochebuena».</div>';
   for(i=0;i<cs.length;i++)h+='<div class="li'+(i?"":" pri")+'"><div class="ce g">'+esc(cs[i].nombre)+'</div><div class="cd a g">'+cuanto(cs[i].dias)+"</div></div>";
   h+='</div></div><div class="dos"><div class="c">';
@@ -1257,12 +1258,12 @@ function revisarAsp(d){var ahora=+new Date(),p;
     if(ahora-p>120000)llega("La limpieza de las "+horaDe(p)+" no arrancó: se pasó la hora","no");
     else aspSola("limpiar",function(){return !esNoche()&&(enBase()||ASP.e.codigo==1);},"La limpieza de las "+horaDe(p)+" no arrancó");}
   if(ASPOP.base&&d.getHours()==21&&d.getMinutes()<2){p=fechaISO(0);
-    if(leerLocal("aspBase","")!=p){guardarLocal("aspBase",p);aspSola("base",function(){return ASP.e.codigo==2||ASP.e.codigo==3;},"");}}
+    if(leerLocal("aspBase","")!=p){guardarLocal("aspBase",p);aspSola("base",function(){return ASP.e.codigo==2||ASP.e.codigo==3;},ASP.e&&enBase()?"":"No se pudo mandar a la base a las 9 p. m.",true);}}
   /* con la página abierta, cada 5 s; si anda y hay que avisar cuando termine, cada minuto */
   if(!ASP.envio&&(PAG=="aspiradora"&&!enMarco&&seg%5==0||ASPOP.avisar&&(andando()||ASP.e&&ASP.e.codigo==3)&&seg%60==0))aspPedir("estado");}
 /* algo que se programó: se mira primero cómo está, y se intenta una sola vez */
-function aspSola(o,sirve,queja){var t0=+new Date();ASP.pide=0;aspPedir("estado",function(ok){var va=new Date()-t0,tarde=va<0||va>30000;   /* una respuesta vieja no mueve nada */
-  if(ok&&!tarde&&!ASP.envio&&!ASP.cuenta&&sirve())aspOrden(o);else if(queja)llega(queja+(tarde?": la aspiradora respondió tarde":ok?": no estaba lista o alguien la estaba usando":": la aspiradora no respondió"),"no");});}
+function aspSola(o,sirve,queja,soloFalla){var t0=+new Date();ASP.pide=0;aspPedir("estado",function(ok){var va=new Date()-t0,tarde=va<0||va>30000;   /* una respuesta vieja no mueve nada */
+  if(ok&&!tarde&&!ASP.envio&&!ASP.cuenta&&sirve())aspOrden(o);else if(queja&&!(soloFalla&&ok&&!tarde))llega(queja+(tarde?": la aspiradora respondió tarde":ok?": no estaba lista o alguien la estaba usando":": la aspiradora no respondió"),"no");});}
 PAGINAS.aspiradora=function(){
   var e=ASP.e,c=e?e.codigo:0,h='<div class="dos"><div class="c"><div class="big">'+esc(e?aspEstado():ASP.err?"No responde":"Preguntando…")+'</div><p class="m" style="margin:6px 0">'+
     esc(ASP.nota||(e?"Dato de las "+horaDe(ASP.t):ASP.err.replace("No responde. ","")))+"</p>",i;
@@ -1530,7 +1531,9 @@ var AC={
   asp:aspToque,
   aspver:function(){ASP.err="";ASP.pide=0;pintar();aspPedir("estado");},
   acan:function(){ASP.cuenta=null;ASP.nota="Cancelado, no arrancó";pintar();},
-  mas:function(m){ASP.min=+m;ASP.prog=+m?+new Date()+m*60000:0;pintar();avisar(+m?"Empieza a las "+horaDe(ASP.prog)+", si está lista":"Listo, no va a arrancar sola");},
+  mas:function(m){var hh=local(new Date(+new Date()+m*60000)).getHours();
+    if(+m&&(hh>=21||hh<6))return avisar("A esa hora ya es de noche y no arrancaría. Escoge una hora más temprana","es");
+    ASP.min=+m;ASP.prog=+m?+new Date()+m*60000:0;pintar();avisar(+m?"Empieza a las "+horaDe(ASP.prog)+", si está lista":"Listo, no va a arrancar sola");},
   sw:function(k){ASPOP[k]=!ASPOP[k];guardarLocal("aspOpciones",ASPOP);pintar();},
   eq:function(i){EQ[i]=!EQ[i];pintar();},
   vernuevo:function(){EQNUEVO="";ir("wifi");},

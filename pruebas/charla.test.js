@@ -22,6 +22,13 @@ test('datos: api 2, los niños y los mensajes', () => {
   assert.deepEqual(nueva({ NINOS: 'ana,Sara' }).pide('datos').ninos, ['Sara'], 'quien está en las dos listas es papá');
 });
 
+test('datos: cuentas trae dos para el inicio y la app anterior; fechas, las del año', () => {
+  const f = ['12-24', '12-31', '01-10', '03-05', '11-30'].map((x, i) => ({ fecha: x, nombre: 'Fecha ' + i }));
+  const d = nueva({ FECHAS: JSON.stringify(f) }).pide('datos');
+  assert.deepEqual(d.cuentas.map(x => x.nombre), ['Fecha 0', 'Fecha 1']);
+  assert.deepEqual(d.fechas.map(x => x.nombre), ['Fecha 0', 'Fecha 1', 'Fecha 2', 'Fecha 3', 'Fecha 4']);
+});
+
 test('quién le puede escribir a quién', () => {
   const c = nueva();
   for (const [de, para] of [['Sara', 'Ana'], ['tomas', 'Ana,Leo'], ['Ana', 'Leo']]) assert.equal(envia(c, de, para).ok, true, de + ' a ' + para);

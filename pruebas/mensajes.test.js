@@ -242,6 +242,19 @@ test('aspiradora: lo programado no arranca con una respuesta vieja, y siempre se
   q.hacer('asp:encontrar'); q.contesta(est, true, ASP); assert.deepEqual(ordenes(q).map(x => x.b.orden), ['encontrar']); assert.match(q.aviso(), /no arrancó/);
   const r = conAsp(); r.hacer('mas:30'); r.hacer('asp:limpiar'); r.ahora -= 60 * MIN; r.pasa(1); r.corre(90 * 60); assert.equal(ordenes(r).length, 0, 'la hora se devolvió');
 });
+test('aspiradora: no promete una limpieza de noche, y dice si no pudo mandarla a la base a las 9', () => {
+  const n = conAsp({}, '2026-12-22T19:30'); n.hacer('mas:120'); assert.match(n.aviso(), /ya es de noche/); assert.equal(n.js('ASP.prog'), 0);
+  n.hacer('mas:30'); assert.ok(n.js('ASP.prog') > 0);
+  const nueve = codigo => { const p = conAsp({}, '2026-12-22T20:59:50'); p.js('ASP.e.codigo=' + codigo); p.hacer('sw:base'); p.hacer('go:inicio'); p.pasa(12); p.contesta(uno(p, 'aspiradora'), false, 'no responde'); return p.aviso(); };
+  assert.match(nueve(2), /No se pudo mandar a la base a las 9 p\. m\.: la aspiradora no respondió/);
+  assert.doesNotMatch(nueve(7), /a la base/, 'ya estaba en la base: no molesta');
+});
+test('contar los mensajes nuevos cada segundo no arma la hora de cada uno', () => {
+  const p = panel(HOY, { datos: { ...FAMILIA, charla: [msj('mensaje01', 'Ana', ['Sara'], 'hola', 1)] } });
+  p.js('window.__n=0;var __c=cuandoFue;cuandoFue=function(t){window.__n++;return __c(t);}');
+  p.pasa(5); assert.equal(p.js('window.__n'), 0); assert.equal(p.js('nuevos().length'), 1); assert.notEqual(p.js('entrantes()[0].hora'), '');
+});
+
 test('un aviso sin id no se manda por los dos caminos, y las miniaturas se guardan enteras (MainActivity.java)', () => {
   const j = fs.readFileSync(path.join(__dirname, '../android/src/casa/panel/MainActivity.java'), 'utf8');
   assert.match(j, /"toque"\.equals\(accion\) && !sinSalir\(e\)/); assert.match(j, /parte\.renameTo\(f\)/);

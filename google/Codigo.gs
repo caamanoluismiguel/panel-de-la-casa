@@ -147,7 +147,9 @@ const MAX_FECHAS = 80;
 
 function hoyCero_() { return new Date(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd') + 'T00:00:00'); }
 
-function cuentas_() {
+function cuentas_() { return fechas_(60).slice(0, 2); }   // las del inicio
+/** Las que vienen en los próximos `dias`, de la más cercana a la más lejana. */
+function fechas_(dias) {
   const hoy = hoyCero_();
   return leer_('FECHAS', FECHAS_INICIALES).map(f => {
     let d;
@@ -158,7 +160,7 @@ function cuentas_() {
       d = new Date(f.fecha + 'T00:00:00');
     }
     return { nombre: f.nombre, dias: Math.round((d - hoy) / 86400000) };
-  }).filter(x => x.dias >= 0 && x.dias <= 60).sort((a, b) => a.dias - b.dias).slice(0, 2);
+  }).filter(x => x.dias >= 0 && x.dias <= dias).sort((a, b) => a.dias - b.dias);
 }
 
 /** "24/12 Nochebuena", "20/06/2027 Viaje", "2027-06-20 Viaje" → {fecha, nombre}; null si no es una fecha que exista. */
@@ -879,6 +881,7 @@ function datos_() {
     accion: ACCION ? conCache_('accion', 5 * 60, accionBolsa_) : null,
     verso: conCache_('verso', 30 * 60, verso_),
     cuentas: cuentas_(),
+    fechas: fechas_(366).slice(0, 12),   // la página Fechas de la app nueva
     cielo: conCache_('cielo', 30 * 60, cielo_),   // Cielo.gs
     tareas: tareas,
     sugeridas: sugeridas,

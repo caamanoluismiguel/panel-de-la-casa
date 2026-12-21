@@ -17,6 +17,7 @@ final class Envio {
         boolean llego;      // volvió una respuesta que se entiende
         boolean ok;         // ok:true
         String error = "", motivo = "";
+        String recibida = "", rechazo = "";   // tarea_nueva: id que ya quedó guardado (ahora o antes), o por qué no
         List<Fila> tareas, mensajes;   // null = la respuesta no los trae
         Object crudo;       // el JSON completo, para la pantalla
     }
@@ -68,6 +69,9 @@ final class Envio {
                 : red.pedir("mensaje_nuevo", "texto", it.texto);
         Fin f = comun(r, it);
         if (f != null) return f;
+        // el script nuevo lo dice claro; al viejo hay que mirarle la lista
+        if (tarea && r.recibida.equals(it.id)) return Fin.ENVIADO;
+        if (tarea && !r.rechazo.isEmpty()) { it.motivo = "lleno".equals(r.rechazo) ? "llena" : "datos"; return Fin.RECHAZADO; }
         List<Fila> l = tarea ? r.tareas : r.mensajes;
         if (l == null) return Fin.DUDA;
         if (quedo(it, yo, l, true)) return Fin.ENVIADO;

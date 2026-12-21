@@ -118,6 +118,15 @@ public class RelojPrueba {
         igual(Envio.intentar(i, "Ana", new Red(datos(fila("viejo1", "Comprar pan", false)))), Envio.Fin.RECHAZADO, "la lista llena no agrega y no lo dice");
         igual(i.motivo, "llena", "motivo");
 
+        // script nuevo: manda lo que dice, no el parecido de los textos
+        i = lista(Cola.TAREA); i.antes = null;
+        Envio.Respuesta no = datos(fila("viejo1", "Comprar pan", false)); no.rechazo = "lleno";
+        igual(Envio.intentar(i, "Ana", new Red(no)), Envio.Fin.RECHAZADO, "llena, aunque haya otra igual");
+        igual(i.motivo, "llena", "motivo del script nuevo");
+        i = lista(Cola.TAREA);
+        Envio.Respuesta si = datos(); si.recibida = i.id;
+        igual(Envio.intentar(i, "Ana", new Red(si)), Envio.Fin.ENVIADO, "se guardó y alguien ya la borró: no es lista llena");
+
         i = lista(Cola.AVISO);
         igual(Envio.intentar(i, "Ana", new Red(callada())), Envio.Fin.DUDA, "aviso sin respuesta");
         Red r = new Red(datos(fila("nuevo2", "Comprar pan", false)));

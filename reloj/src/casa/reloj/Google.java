@@ -74,6 +74,9 @@ final class Google implements Envio.Red {
         r.error = o.optString("error");
         r.motivo = o.optString("motivo");
         r.ok = o.optBoolean("ok", false);
+        r.recibida = o.optString("recibida");
+        JSONObject no = o.optJSONObject("rechazo");
+        if (no != null) r.rechazo = no.optString("motivo", "datos");
         r.tareas = filas(o.optJSONArray("tareas"));
         r.mensajes = filas(o.optJSONArray("mensajes"));
         r.crudo = o;

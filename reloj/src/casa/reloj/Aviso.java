@@ -828,7 +828,8 @@ public class Aviso extends Activity {
             detalle = puedeRepetir ? "El panel no contestó. Si reintentas, puede quedar dos veces." : "El panel no contestó. Puedes reintentar: no queda dos veces.";
         } else if (it.estado == Cola.Estado.RECHAZADO) {
             titulo = Cola.TAREA.equals(it.tipo) ? "No se agregó" : "No se envió";
-            detalle = "llena".equals(it.motivo) ? "La lista de tareas del panel está llena." : "clave".equals(it.motivo) ? "El panel no reconoce este reloj."
+            detalle = "llena".equals(it.motivo) ? "La lista de tareas del panel está llena."
+                    : "lleno".equals(it.motivo) ? "Hay muchos mensajes por entregar. Intenta más tarde." : "clave".equals(it.motivo) ? "El panel no reconoce este reloj."
                     : "El panel no lo aceptó.";
         } else {
             titulo = "No se envió";
