@@ -110,6 +110,7 @@ test('un niño responde una vez cada mensaje; a los 30 minutos exactos puede vol
   const cuantos = c.leer('CHARLA').length;
   c.ahora = t0 + 30 * MIN;
   assert.equal(otra().ok, true); assert.equal(c.leer('CHARLA').length, cuantos + 1);
+  assert.deepEqual(otra(), { ok: false, motivo: 'espera', hasta: t0 + 60 * MIN, texto: 'Más' }, 'la espera cuenta desde la última respuesta');
 });
 
 test('solo responde quien recibió ese mensaje', () => {

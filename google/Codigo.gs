@@ -554,9 +554,9 @@ function guardarCharla_(id, de, texto, p) {
   if (p.re) {
     const original = ms.find(m => m.id === String(p.re));
     if (!original || original.para.indexOf(de) < 0) return datos;
-    if (!persona_(de)) {   // un niño responde cada mensaje una vez; 30 minutos después de esa puede volver a hacerlo
-      const primera = ms.find(m => m.de === de && m.re === original.id);
-      if (primera && ahora - primera.t < ESPERA_NINO) return { ok: false, motivo: 'espera', hasta: primera.t + ESPERA_NINO, texto: primera.texto };
+    if (!persona_(de)) {   // un niño responde cada mensaje una vez cada 30 minutos
+      const ultima = ms.filter(m => m.de === de && m.re === original.id).pop();
+      if (ultima && ahora - ultima.t < ESPERA_NINO) return { ok: false, motivo: 'espera', hasta: ultima.t + ESPERA_NINO, texto: ultima.texto };
     }
     nuevo.para = [original.de];   // siempre vuelve a quien lo mandó
     nuevo.re = original.id;
