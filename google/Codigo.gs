@@ -329,6 +329,8 @@ function doGet(e) {
       }, () => recordarId_(p.id)));
       case 'tarea_fecha': return json_(tareaFecha_(p));
       case 'charla_enviar': return json_(charlaEnviar_(p));
+      case 'version': return json_(PIDE_.tablet ? version_() : { error: 'clave' });
+      case 'app_parte': return json_(PIDE_.tablet ? appParte_(p) : { error: 'clave' });
       case 'mensaje_nuevo': conCandado_(() => {
         const texto = String(p.texto || '').trim().slice(0, 600);
         if (!texto) return;
@@ -650,6 +652,125 @@ function anotarEntrega_(ids, campo) {
   if (quedan.length === antes.length) return;
   if (quedan.length) ts[quien] = quedan; else delete ts[quien];
   escribir_('TOQUES', ts);
+}
+
+// ------------------------------------------------------------------ actualización de la app sin el computador
+// La carpeta tiene panel.apk y version.json {codigo, nombre, tam, sha256}. La tablet pide la versión y luego el
+// archivo por trozos; ella revisa el sha256. Aquí se compara solo el tamaño, para no cargar el archivo entero.
+const CARPETA_APP = 'Panel de la casa (app)';
+const TROZO_APP = 393216;            // múltiplo de 3: cada trozo en base64 termina completo
+const MAX_APP = 48 * 1024 * 1024;    // Apps Script no maneja archivos de más de 50 MB
+
+function esMio_(f) {
+  const d = f.getOwner();
+  return !!d && String(d.getEmail()).toLowerCase() === Session.getEffectiveUser().getEmail().toLowerCase();
+}
+
+/** Solo una carpeta del dueño: alguien podría compartirle otra con el mismo nombre. */
+function carpetaApp_() {
+  const it = DriveApp.getFoldersByName(CARPETA_APP);
+  while (it.hasNext()) { const c = it.next(); if (!c.isTrashed() && esMio_(c)) return c; }
+  return null;
+}
+
+/** Drive deja tener varios archivos con el mismo nombre: vale el último que se subió. */
+function masNuevo_(carpeta, nombre) {
+  const it = carpeta.getFilesByName(nombre);
+  let r = null;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!f.isTrashed() && (!r || f.getLastUpdated().getTime() > r.getLastUpdated().getTime())) r = f;
+  }
+  return r;
+}
+
+/** {codigo, nombre, tam, sha256, id, fecha} de lo que hay en Drive, o {codigo: 0, por} con la razón. */
+function leerApp_() {
+  const nada = por => ({ codigo: 0, por: por });
+  const c = carpetaApp_();
+  if (!c) return nada('no está la carpeta "' + CARPETA_APP + '"');
+  const apk = masNuevo_(c, 'panel.apk'), fv = masNuevo_(c, 'version.json');
+  if (!apk || !fv) return nada('falta ' + (apk ? 'version.json' : 'panel.apk'));
+  if (fv.getSize() > 5000) return nada('version.json es demasiado grande');
+  let v = null;
+  try { v = JSON.parse(fv.getBlob().getDataAsString()); } catch (e) { /* dañado o a medio subir */ }
+  const entero = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
+  if (!v || !entero(v.codigo, 2147483647) || !entero(v.tam, MAX_APP) || !/^[0-9a-f]{64}$/i.test(String(v.sha256))) {
+    return nada('version.json no trae codigo, tam y sha256 válidos');
+  }
+  if (apk.getSize() !== v.tam) return nada('panel.apk mide ' + apk.getSize() + ' y version.json dice ' + v.tam);
+  return { codigo: v.codigo, nombre: String(v.nombre || '').slice(0, 40), tam: v.tam, sha256: String(v.sha256).toLowerCase(),
+           id: apk.getId(), fecha: apk.getLastUpdated().getTime() };
+}
+
+/** Se recuerda 5 minutos: son varias consultas a Drive, y la tablet pide muchos trozos seguidos. */
+function infoApp_(fresca) {
+  const c = CacheService.getScriptCache(), v = fresca ? null : c.get('app_info');
+  if (v) return JSON.parse(v);
+  const r = leerApp_();
+  c.put('app_info', JSON.stringify(r), 5 * 60);
+  return r;
+}
+
+function version_() {
+  const i = infoApp_();
+  if (!i.codigo) return { codigo: 0 };
+  return { codigo: i.codigo, nombre: i.nombre, tam: i.tam, sha256: i.sha256, partes: Math.ceil(i.tam / TROZO_APP), trozo: TROZO_APP };
+}
+
+function appParte_(p) {
+  if (!/^\d{1,10}$/.test(String(p.codigo || '')) || !/^\d{1,4}$/.test(String(p.n || ''))) return { ok: false, motivo: 'datos' };
+  const codigo = Number(p.codigo), n = Number(p.n);
+  let i = infoApp_(), f = null;
+  // si subieron otro archivo después de leer la versión, lo recordado ya no sirve
+  const igual = () => {
+    if (!i.codigo) return false;
+    try { f = DriveApp.getFileById(i.id); } catch (e) { return false; }
+    return !f.isTrashed() && f.getLastUpdated().getTime() === i.fecha;
+  };
+  if (i.codigo !== codigo || !igual()) {
+    i = infoApp_(true);
+    if (i.codigo !== codigo || !igual()) return { ok: false, motivo: 'cambio' };
+  }
+  const ini = n * TROZO_APP;
+  if (ini >= i.tam) return { ok: false, motivo: 'datos' };
+  return { n: n, codigo: codigo, datos: Utilities.base64Encode(trozoApp_(f, ini, Math.min(TROZO_APP, i.tam - ini))) };
+}
+
+/** Pide a Drive solo ese pedazo; si Drive no lo da así, carga el archivo y lo corta. */
+function trozoApp_(f, ini, largo) {
+  let b = null;
+  try {
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.getId()) + '?alt=media', {
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + ini + '-' + (ini + largo - 1) },
+      muteHttpExceptions: true });
+    if (r.getResponseCode() === 206) b = r.getContent();
+    else console.warn('trozo de la app: Drive respondió ' + r.getResponseCode());
+  } catch (e) { console.warn('trozo de la app: ' + e); }
+  if (!b || b.length !== largo) b = f.getBlob().getBytes().slice(ini, ini + largo);
+  if (b.length !== largo) throw new Error('el archivo de la app cambió de tamaño');
+  return b;
+}
+
+/**
+ * Para ejecutar desde el editor después de subir una versión: crea la carpeta si falta y dice en el registro si
+ * panel.apk es de verdad el de version.json. Es lo único que carga el archivo entero.
+ */
+function revisarApp() {
+  if (!carpetaApp_()) { DriveApp.createFolder(CARPETA_APP); console.log('Se creó la carpeta "' + CARPETA_APP + '". Sube ahí panel.apk y version.json.'); }
+  const i = infoApp_(true);
+  if (!i.codigo) { console.warn('La tablet no verá ninguna versión: ' + i.por); return false; }
+  const f = DriveApp.getFileById(i.id);
+  const sha = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, f.getBlob().getBytes())
+    .map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+  const bien = sha === i.sha256;
+  if (bien) console.log('Bien: panel.apk es la versión ' + i.nombre + ' (' + i.codigo + '), ' + i.tam + ' bytes.');
+  else console.warn('panel.apk NO es el de version.json (el sha256 no coincide): sube los dos otra vez. La tablet lo va a rechazar.');
+  // el archivo lleva adentro las claves de la casa
+  if ([f, carpetaApp_()].some(x => x && x.getSharingAccess() !== DriveApp.Access.PRIVATE)) {
+    console.warn('OJO: la carpeta o panel.apk se pueden abrir con un enlace. Déjalos en "Restringido".');
+  }
+  return bien;
 }
 
 // ------------------------------------------------------------------ tareas que se aprenden
