@@ -100,5 +100,7 @@ CLAVEKS=$(cat .clave-keystore)
   --v1-signing-enabled true --v2-signing-enabled true --out "$SALIDA" build/alineado.apk
 "$BT/apksigner" verify --min-sdk-version 15 "$SALIDA" && echo "Listo: $SALIDA ($(du -h "$SALIDA" | cut -f1))"
 if [ "$SALIDA" = ../data/panel.apk ]; then
-  printf '{"codigo": %s, "nombre": "%s"}\n' "$CODIGO" "$(esc "$NOMBRE")" > ../data/version.json
+  # para actualizar sin el computador, estos dos archivos van a la carpeta de Drive "Panel de la casa (app)"
+  printf '{"codigo": %s, "nombre": "%s", "tam": %s, "sha256": "%s"}\n' "$CODIGO" "$(esc "$NOMBRE")" \
+    "$(wc -c < "$SALIDA" | tr -d ' ')" "$(shasum -a 256 "$SALIDA" | cut -d' ' -f1)" > ../data/version.json
 fi

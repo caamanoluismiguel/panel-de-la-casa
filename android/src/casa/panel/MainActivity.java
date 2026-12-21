@@ -42,7 +42,12 @@ public class MainActivity extends Activity {
     private WebView web;
     private Camara camara;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService hilos = Executors.newFixedThreadPool(2);
+    // varias cosas a la vez: una foto lenta o el internet caído no detienen lo demás
+    private final ExecutorService hilos = Executors.newFixedThreadPool(4);
+    private final ExecutorService fotos = Executors.newSingleThreadExecutor();
+    private final ExecutorService ordenes = Executors.newSingleThreadExecutor();     // las de la aspiradora
+    private final ExecutorService descargas = Executors.newSingleThreadExecutor();   // la app nueva
+    private Actualizador actualizador;
     private SharedPreferences prefs;
     private SSLSocketFactory tls;      // null si Conscrypt no cargó
     private String errorTls = "";
@@ -93,6 +98,15 @@ public class MainActivity extends Activity {
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         prefs = getSharedPreferences("panel", MODE_PRIVATE);
         prepararTls();
+        actualizador = new Actualizador(getApplicationContext(), prefs, new Actualizador.Servicio() {
+            public String consultar(String accion, String params) throws Exception { return MainActivity.this.consultar(accion, params); }
+            public String get(String direccion) throws Exception { return MainActivity.this.get(direccion); }
+            public void aviso(final String json) {
+                ui.post(new Runnable() {
+                    public void run() { cola.ultimo("version", "window.versionEstado&&versionEstado(" + json + ")", reloj()); }
+                });
+            }
+        });
         luz = new Luz(this, new Luz.Aviso() {
             public void luz(final float lux) {
                 ui.post(new Runnable() {
@@ -104,7 +118,7 @@ public class MainActivity extends Activity {
         });
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFFE8EBE4);
+        web.setBackgroundColor(0xFFF2F2F5);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -144,31 +158,18 @@ public class MainActivity extends Activity {
     public class Puente {
         @JavascriptInterface
         public void pedir(final String accion, final String params, final String cb) {
-            hilos.execute(new Runnable() {
+            final long nace = reloj();
+            final String orden = "aspiradora".equals(accion) ? texto(params, "orden", "estado") : "";
+            final boolean mueve = orden.length() > 0 && !"estado".equals(orden);
+            ExecutorService donde = mueve ? ordenes : "foto".equals(accion) || "mini".equals(accion) ? fotos : hilos;
+            donde.execute(new Runnable() {
                 public void run() {
                     boolean ok = false;
                     String txt;
                     try {
-                        if ("foto".equals(accion)) {
-                            String id = new JSONObject(params).optString("id").replaceAll("[^A-Za-z0-9_-]", "");
-                            File f = new File(new File(getFilesDir(), "fotosc"), id + ".jpg");
-                            if (f.exists()) {
-                                responder(cb, true, new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString());
-                                return;
-                            }
-                        }
-                        // el Wi-Fi y la aspiradora los ve la propia tablet; el resto viene de Google
-                        if ("dispositivos".equals(accion)) txt = Red.escanear(MainActivity.this);
-                        else if ("aspiradora".equals(accion)) {
-                            if (aspiradora == null) aspiradora = new Aspiradora();
-                            txt = aspiradora.hacer(new JSONObject(params).optString("orden", "estado"));
-                        }
-                        else txt = "version".equals(accion) ? get(BuildConfig.URL_MAC + "version.json")
-                                                             : consultar(accion, params);
-                        JSONObject o = new JSONObject(txt);
-                        if (o.has("error")) throw new Exception("servicio: " + o.getString("error"));
-                        if ("foto".equals(accion)) txt = guardarFoto(o, new JSONObject(params).optString("id"));
-                        if ("datos".equals(accion) || o.has("tareas")) prefs.edit().putString("ultimo", txt).commit();
+                        // una orden a la aspiradora sale ya o no sale: nunca se queda en fila para moverse después
+                        if (mueve && reloj() - nace > 5000) throw new Exception("no salió: la tablet estaba ocupada");
+                        txt = atender(accion, params, orden);
                         ok = true;
                     } catch (Throwable t) {
                         txt = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
@@ -184,39 +185,31 @@ public class MainActivity extends Activity {
             return BuildConfig.VERSION + "|" + BuildConfig.VERSION_NOMBRE;
         }
 
-        /** Baja la última versión del Mac y abre el instalador de Android. */
+        /** Baja la versión nueva y la revisa; cómo va lo cuenta versionEstado() en la pantalla. */
         @JavascriptInterface
         public void actualizar() {
-            hilos.execute(new Runnable() {
-                public void run() {
-                    try {
-                        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.URL_MAC + "panel.apk").openConnection();
-                        c.setConnectTimeout(15000);
-                        c.setReadTimeout(60000);
-                        if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
-                        InputStream in = c.getInputStream();
-                        @SuppressWarnings("deprecation")
-                        FileOutputStream out = openFileOutput("nueva.apk", MODE_WORLD_READABLE);
-                        byte[] buf = new byte[16384];
-                        int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                        out.close();
-                        in.close();
-                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-                        i.setDataAndType(android.net.Uri.fromFile(new File(getFilesDir(), "nueva.apk")),
-                                "application/vnd.android.package-archive");
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Throwable t) {
-                        // si algo falla, la página de descarga de siempre
-                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(BuildConfig.URL_MAC + "instalar"));
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    }
-                }
-            });
+            descargas.execute(new Runnable() { public void run() { actualizador.bajar(); } });
         }
+
+        /** Abre el instalador de Android con la versión que ya se bajó. */
+        @JavascriptInterface
+        public void instalar() {
+            ui.post(new Runnable() { public void run() { actualizador.instalar(); } });
+        }
+
+        /** La página de descarga del ayudante, en el navegador. */
+        @JavascriptInterface
+        public void paginaInstalar() {
+            ui.post(new Runnable() { public void run() { actualizador.abrirPagina(); } });
+        }
+
+        /** Cómo va la actualización: {fase, pct, codigo, nombre, error, resultado, pagina}. */
+        @JavascriptInterface
+        public String actualizacion() { return actualizador.estado(); }
+
+        /** La pantalla ya mostró que quedó actualizado. */
+        @JavascriptInterface
+        public void actualizacionVista() { actualizador.vista(); }
 
         /**
          * Batería: "nivel,conectada,temperatura,salud" (por ejemplo "87,1,31.5,2").
@@ -380,6 +373,39 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String texto(String json, String clave, String si) {
+        try { return new JSONObject(json).optString(clave, si); } catch (Exception e) { return si; }
+    }
+
+    /** El Wi-Fi, la aspiradora y las versiones los ve la propia tablet; el resto viene de Google. */
+    private String atender(String accion, String params, String orden) throws Exception {
+        if ("dispositivos".equals(accion)) return Red.escanear(this);
+        if ("aspiradora".equals(accion)) return laAspiradora().hacer(orden);
+        if ("version".equals(accion)) return actualizador.version();
+        if ("mini".equals(accion)) return miniatura(texto(params, "id", ""));
+        if ("foto".equals(accion)) {
+            File f = new File(new File(getFilesDir(), "fotosc"), limpio(texto(params, "id", "")) + ".jpg");
+            if (f.exists()) return direccionDe(f);
+        }
+        String txt = consultar(accion, params);
+        JSONObject o = new JSONObject(txt);
+        if (o.has("error")) throw new Exception("servicio: " + o.getString("error"));
+        if ("foto".equals(accion)) return guardarFoto(o, texto(params, "id", ""));
+        if (o.has("tareas")) prefs.edit().putString("ultimo", txt).commit();
+        return txt;
+    }
+
+    private synchronized Aspiradora laAspiradora() throws Exception {
+        if (aspiradora == null) aspiradora = new Aspiradora();
+        return aspiradora;
+    }
+
+    private static String limpio(String id) { return id.replaceAll("[^A-Za-z0-9_-]", ""); }
+
+    private static String direccionDe(File f) throws Exception {
+        return new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString();
+    }
+
     /** Milisegundos desde que se prendió la tablet: no salta si cambia la hora. */
     private static long reloj() { return android.os.SystemClock.elapsedRealtime(); }
 
@@ -458,7 +484,7 @@ public class MainActivity extends Activity {
 
     /** Las fotos se guardan en la tablet: así se siguen viendo sin internet. */
     private String guardarFoto(JSONObject o, String id) throws Exception {
-        String seguro = id.replaceAll("[^A-Za-z0-9_-]", "");
+        String seguro = limpio(id);
         File dir = new File(getFilesDir(), "fotosc");
         dir.mkdirs();
         File f = new File(dir, seguro + ".jpg");
@@ -482,8 +508,33 @@ public class MainActivity extends Activity {
             out.write(datos);
         }
         out.close();
-        limpiarFotos(dir);
-        return new JSONObject().put("url", "file://" + f.getAbsolutePath()).toString();
+        limpiarFotos(dir, 90);   // caben las 40 del carrusel, los 20 dibujos y las de una fiesta
+        return direccionDe(f);
+    }
+
+    /** Foto pequeña para la galería: abrir muchas grandes a la vez deja sin memoria al navegador viejo. */
+    private String miniatura(String id) throws Exception {
+        String seguro = limpio(id);
+        File dir = new File(getFilesDir(), "minis"), f = new File(dir, seguro + ".jpg");
+        if (f.exists()) return direccionDe(f);
+        File grande = new File(new File(getFilesDir(), "fotosc"), seguro + ".jpg");
+        if (!grande.exists()) atender("foto", new JSONObject().put("id", id).toString(), "");
+        android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options();
+        op.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(grande.getPath(), op);
+        op.inJustDecodeBounds = false;
+        op.inSampleSize = 1;
+        while (Math.max(op.outWidth, op.outHeight) / (op.inSampleSize * 2) >= 400) op.inSampleSize *= 2;
+        op.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(grande.getPath(), op);
+        if (b == null) throw new Exception("no se pudo abrir la foto");
+        dir.mkdirs();
+        FileOutputStream out = new FileOutputStream(f);
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out);
+        out.close();
+        b.recycle();
+        limpiarFotos(dir, 200);
+        return direccionDe(f);
     }
 
     /** La pantalla de la Kindle Fire HD 7" mide 1280 x 800: más grande no se ve mejor, solo gasta memoria. */
@@ -548,13 +599,13 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    private void limpiarFotos(File dir) {
+    private void limpiarFotos(File dir, int max) {
         File[] fs = dir.listFiles();
-        if (fs == null || fs.length <= 45) return;
+        if (fs == null || fs.length <= max) return;
         java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
             public int compare(File a, File b) { return Long.valueOf(a.lastModified()).compareTo(b.lastModified()); }
         });
-        for (int i = 0; i < fs.length - 45; i++) fs[i].delete();
+        for (int i = 0; i < fs.length - max; i++) fs[i].delete();
     }
 
     /** Las fotos en grises de la versión de tinta ya no se usan: se borran una vez. */
@@ -575,6 +626,7 @@ public class MainActivity extends Activity {
         alFrente = true;
         ocultarBarras();
         if (luz != null) luz.abrir();
+        actualizador.alVolver();
         ultimoLatido = System.currentTimeMillis();
         ui.removeCallbacks(vigilante);
         ui.postDelayed(vigilante, 60 * 1000);
@@ -628,6 +680,9 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(vencerCola);
         ui.removeCallbacks(vigilante);
         hilos.shutdownNow();
+        fotos.shutdownNow();
+        ordenes.shutdownNow();
+        descargas.shutdownNow();
         if (alarma != null) { try { alarma.stop(); } catch (Throwable t) { } alarma = null; }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();

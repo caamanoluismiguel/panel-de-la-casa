@@ -144,17 +144,19 @@ final class Red {
         ed.putBoolean("iniciado", true).apply();
 
         JSONArray enCasa = new JSONArray();
+        JSONObject visto = new JSONObject();   // hace cuántos minutos se vio cada celular
         synchronized (VISTO) {
             Iterator<Map.Entry<String, Long>> it = VISTO.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<String, Long> e = it.next();
+                visto.put(e.getKey(), (ahora - e.getValue()) / 60000);
                 if (ahora - e.getValue() < EN_CASA_MS) enCasa.put(e.getKey());
             }
         }
         return new JSONObject()
                 .put("total", lista.length())
                 .put("lista", ordenar(lista))
-                .put("enCasa", enCasa)
+                .put("enCasa", enCasa).put("visto", visto)
                 .put("hora", new SimpleDateFormat("HH:mm", Locale.US).format(new Date()))
                 .put("wifi", new JSONObject()
                         .put("nombre", BuildConfig.WIFI_INVITADOS.isEmpty() ? ssid(c) : BuildConfig.WIFI_INVITADOS)

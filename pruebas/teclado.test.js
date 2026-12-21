@@ -1,4 +1,4 @@
-/** Compila ColaPantalla.java con el JDK y corre su prueba; revisa que la app no llame a loadUrl por otro lado. */
+/** Compila con el JDK las clases que no usan nada de Android y corre sus pruebas; revisa que la app no llame a loadUrl por otro lado. */
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -9,13 +9,14 @@ const bin = casas.find(x => fs.existsSync(path.join(x, 'javac')));
 const usar = x => bin ? path.join(bin, x) : x;
 const hayJava = spawnSync(usar('javac'), ['-version']).status === 0;
 
-test('la cola que cuida el teclado (Java)', { skip: hayJava ? false : 'no hay JDK' }, () => {
+for (const [que, clase] of [['la cola que cuida el teclado', 'ColaPantalla'], ['la descarga de la versión nueva', 'Descarga']])
+test(que + ' (Java)', { skip: hayJava ? false : 'no hay JDK' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cola-'));
   try {
-    const c = spawnSync(usar('javac'), ['-encoding', 'UTF-8', '-d', dir, path.join(JAVA, 'ColaPantalla.java'),
-      path.join(__dirname, 'java/casa/panel/ColaPantallaPrueba.java')], { encoding: 'utf8' });
+    const c = spawnSync(usar('javac'), ['-encoding', 'UTF-8', '-d', dir, path.join(JAVA, clase + '.java'),
+      path.join(__dirname, 'java/casa/panel/' + clase + 'Prueba.java')], { encoding: 'utf8' });
     assert.equal(c.status, 0, c.stderr);
-    const r = spawnSync(usar('java'), ['-cp', dir, 'casa.panel.ColaPantallaPrueba'], { encoding: 'utf8' });
+    const r = spawnSync(usar('java'), ['-cp', dir, 'casa.panel.' + clase + 'Prueba'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
