@@ -16,6 +16,7 @@
  *       ACCION      símbolo de una acción para mostrar su precio (por ejemplo AAPL); sin la propiedad o vacía = no se muestra
  *       TRM         "no" para ocultar el dólar en pesos colombianos (TRM oficial de Colombia)
  *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
+ *       ALTURA_M    altura de la casa en metros, para la Estación Espacial (por defecto 2600, Bogotá)
  *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
  *  3. Ejecutar `configurar` desde el editor y autorizar.
  */
@@ -366,6 +367,7 @@ function datos_() {
     accion: ACCION ? conCache_('accion', 5 * 60, accionBolsa_) : null,
     verso: conCache_('verso', 30 * 60, verso_),
     cuentas: cuentas_(),
+    cielo: conCache_('cielo', 30 * 60, cielo_),   // Cielo.gs
     tareas: tareas,
     mensajes: leer_('MENSAJES', []),
     fotos: leer_('FOTOS', []),
@@ -486,6 +488,7 @@ function limpiarTareas_() {
 
 function revisarCorreo() {
   try { limpiarTareas_(); } catch (e) { console.warn('limpiar: ' + e); }
+  try { cieloToques_(); } catch (e) { console.warn('cielo: ' + e); }   // Cielo.gs: avisos del cielo a los relojes
   const alias = alias_();
   if (!alias) return;
   const lock = LockService.getScriptLock();

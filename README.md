@@ -15,6 +15,7 @@ Convierte una tablet vieja (probado en una **Kindle Fire HD 7" de 2012**, Androi
 - **Versículo de la semana**: 53 citas centradas en Cristo; el texto de tu traducción favorita lo pegas en una hoja de Google.
 - **Cuenta regresiva** a fechas que importan ("5 días para Nochebuena").
 - **Clima**, dólar en pesos colombianos (TRM) y una acción de bolsa (opcionales).
+- **Cielo de esta noche** sobre la casa: fase de la Luna, planetas a simple vista, lluvias de estrellas, eclipses de Luna, encuentros de la Luna con planetas y los pasos de la Estación Espacial; los relojes vibran unos 15 minutos antes de que pase la Estación si no está nublado. Ver [Cielo de esta noche](#cielo-de-esta-noche).
 - **Quién está en el Wi‑Fi** y **quién está en casa** (según los celulares conectados en los últimos 10 minutos). Lo revisa la propia tablet.
 - **Wi‑Fi para invitados**: un código QR en la lista del Wi‑Fi; el invitado lo escanea y queda conectado.
 - **Temporizadores** de 3, 5, 10 y 15 minutos, hasta tres a la vez; suenan fuerte hasta que alguien toque la pantalla.
@@ -58,7 +59,7 @@ graph LR
 ### 1. El script de Google
 
 1. Entra a [script.google.com](https://script.google.com) con la cuenta que recibirá los correos y crea un proyecto ("Panel de la casa").
-2. Pega el contenido de [`google/Codigo.gs`](google/Codigo.gs).
+2. Pega el contenido de [`google/Codigo.gs`](google/Codigo.gs). Luego **Archivo +** (junto a "Archivos") → **Secuencia de comandos**, llámalo `Cielo` y pega [`google/Cielo.gs`](google/Cielo.gs).
 3. En **Configuración del proyecto**: pon la zona horaria de tu casa y agrega estas **propiedades del script**:
 
 | Propiedad | Ejemplo | Para qué |
@@ -70,6 +71,7 @@ graph LR
 | `ACCION` | `AAPL` | acción de bolsa a mostrar; sin esta propiedad no se muestra ninguna (opcional) |
 | `TRM` | `no` | para ocultar el dólar en pesos colombianos (opcional) |
 | `HOJA_VERSOS` | id de la hoja | ver el paso 2 (opcional) |
+| `ALTURA_M` | `2600` | altura de la casa en metros, para la Estación Espacial (opcional, por defecto Bogotá) |
 
 4. Elige la función `configurar` y toca **Ejecutar**. Autoriza el acceso (Gmail, Drive y servicios externos). En el registro aparecen la **clave de la tablet** y una clave por persona: guárdalas.
    - Si tienes varias cuentas de Google abiertas y la ventana de permisos falla, hazlo en una ventana de incógnito con solo esa cuenta.
@@ -133,6 +135,30 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 | Mandar un aviso desde el reloj | abre **Panel** en el reloj: **Dictar**, **Escribir** o una frase rápida |
 | Salir de cualquier cosa | el botón **atrás** de la tablet siempre cierra lo que esté abierto |
 
+## Cielo de esta noche
+
+Lo calcula el script de Google con las coordenadas `LAT` y `LON` (por defecto Bogotá), sin depender del computador ni de servicios de astronomía. La tablet recibe unas frases ya escritas (unos 600 bytes) y las muestra:
+
+- **Reloj de noche**: una línea tenue bajo la fecha, por ejemplo "Gibosa creciente 93 % · Saturno al suroeste (alto) · Estación hoy 6:21 p. m.".
+- **Panel de día**: el próximo evento bajo la fecha, por ejemplo "Cielo: mié 23 dic 8:28 p. m. · Luna llena".
+
+| Qué | Cómo se calcula | Precisión |
+|---|---|---|
+| Fase y % iluminado de la Luna, próxima luna llena | Meeus, *Astronomical Algorithms*, cap. 49 | la llena del 24 dic 2026 sale a las 01:28 UT (8:28 p. m. del 23 en Bogotá), igual que la publicada |
+| Sol: salida y puesta; planetas Mercurio a Saturno: dirección (norte, noreste…) y altura (bajo, media, alto) al anochecer o en ese momento de la noche, y de madrugada | Paul Schlyter, *How to compute planetary positions* | minutos de arco; salida y puesta del Sol al minuto (21 dic 2026 en Bogotá: 5:58 a. m. y 5:50 p. m.) |
+| Lluvias de estrellas (Cuadrántidas, Líridas, Eta y Delta Acuáridas, Perseidas, Oriónidas, Táuridas del norte, Leónidas, Gemínidas) | tabla fija de la IMO; la tasa se corrige por la altura del radiante en la casa; dice si la Luna estorba (más de 50 % iluminada) | el máximo cambia ±1 día cada año; la tasa es para cielo oscuro, en la ciudad se ven muchas menos |
+| Eclipses de Luna en los próximos 12 meses y si se ven desde la casa | Meeus, cap. 54 | ±2 min; los penumbrales que apenas rozan la sombra (magnitud ~0,01) se pueden escapar |
+| La Luna a menos de 3° de un planeta, o dos planetas a menos de 2°, en los próximos 14 días | Schlyter, al anochecer (1 h después de la puesta) | décimas de grado |
+| Pasos visibles de la Estación Espacial en 48 h: hora, dirección de entrada y salida, altura máxima y duración | elementos del TLE de [Celestrak](https://celestrak.org) (se pide cada 12 h y se guarda el último bueno), órbita de dos cuerpos con el arrastre del TLE y la deriva por el achatamiento de la Tierra (J2); se ve si sube más de 10°, la casa está a oscuras (Sol bajo −6°) y a la Estación le da el Sol | no es SGP4: debería acertar la hora a 1–2 minutos con un TLE de 1–2 días (todavía sin comparar con un predictor completo, como Heavens-Above); con TLE de más de 5 días no se muestran pasos |
+| Nubes de cada hora | [Open-Meteo](https://open-meteo.com), cada hora | pronóstico |
+
+**Toques a los relojes** (los manda la revisión del correo, cada 5 minutos, con remitente "Cielo"):
+- La Estación: entre 10 y 25 minutos antes de que aparezca, si las nubes de esa hora son menos de 70 %. Entre las 10 p. m. y las 5 a. m. no vibran (el paso sí sale en el panel).
+- Luna llena, lluvia de estrellas, eclipse de Luna o encuentro de esta noche: un toque hacia las 6 p. m., si las nubes de 7 a 11 p. m. son menos de 70 %. La noche de un eclipse no se anuncia aparte la luna llena.
+- Cada aviso una sola vez y como mucho 3 al día (primero eclipse, lluvia de estrellas y luna llena).
+
+No incluye **eclipses de Sol** (dependen mucho del lugar y piden otro cálculo), ni cometas, ni la Estación con SGP4 completo. Para revisar desde el editor de Apps Script: ejecuta `probarCielo` y mira el registro.
+
 ## Privacidad y seguridad
 
 - Solo los remitentes de `PERMITIDOS` pueden escribirle al panel, y el script revisa que el correo pase SPF/DKIM/DMARC (para que nadie se haga pasar por ellos).
@@ -160,4 +186,5 @@ En [`soporte/`](soporte/) está un soporte imprimible en 3D que se atornilla a l
 - Fuentes Instrument Sans e Instrument Serif: SIL Open Font License ([`android/assets/fuentes/`](android/assets/fuentes/)).
 - Lista de fabricantes por prefijo de dirección física: registro público MA-L de la IEEE ([standards-oui.ieee.org](https://standards-oui.ieee.org/oui/oui.csv)), con los nombres acortados, en [`android/assets/fabricantes.txt`](android/assets/fabricantes.txt).
 - Conscrypt (se descarga al construir): Apache 2.0.
-- Clima: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). TRM: [datos.gov.co](https://www.datos.gov.co).
+- Clima y nubes: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). TRM: [datos.gov.co](https://www.datos.gov.co).
+- Órbita de la Estación Espacial: [CelesTrak](https://celestrak.org) (datos públicos de NORAD).
