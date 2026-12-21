@@ -62,7 +62,7 @@ graph LR
 | `PERMITIDOS` | `tucorreo@gmail.com,otra@gmail.com` | quiénes pueden escribirle al panel |
 | `PERSONAS` | `Ana,Leo` | nombres para las tareas |
 | `LAT`, `LON` | `4.61`, `-74.08` | dónde mirar el clima (opcional, por defecto Bogotá) |
-| `ACCION` | `AAPL` | acción de bolsa a mostrar; vacío para ocultarla (opcional) |
+| `ACCION` | `AAPL` | acción de bolsa a mostrar; sin esta propiedad no se muestra ninguna (opcional) |
 | `TRM` | `no` | para ocultar el dólar en pesos colombianos (opcional) |
 | `HOJA_VERSOS` | id de la hoja | ver el paso 2 (opcional) |
 
@@ -89,11 +89,13 @@ La primera vez crea una llave de firma (`android/panel.keystore`). **Guárdala**
 ### 4. El ayudante (opcional pero cómodo)
 
 ```bash
-cp config.example.json config.json   # nombres fáciles para los equipos del Wi-Fi
+cp config.example.json config.json   # nombres fáciles para los equipos del Wi-Fi y la IP de la tablet
 python3 server.py                     # http://<ip-del-computador>:8080/instalar
 ```
 
 Conviene darle al computador una IP fija en el router (reserva DHCP) y ponerla en `URL_AYUDANTE` antes de construir la app.
+
+Dale también una IP fija a la tablet y ponla en `ips_permitidas` de `config.json`. La app lleva adentro la clave del script, la del Wi‑Fi y la de la aspiradora, así que el ayudante solo debe entregarla (y responder a todo lo demás) a la tablet. Sin esa lista responde a cualquier equipo de la red, como antes, y lo avisa al arrancar.
 
 ### El reloj (opcional)
 
@@ -131,7 +133,10 @@ Sin el ayudante, copia `data/panel.apk` a la tablet como prefieras (cable USB, D
 - La tablet y cada persona usan claves largas al azar; el script las compara en tiempo constante. Las claves viven en `google/despliegue.env`, que **no** se sube al repositorio.
 - La cámara solo mide brillo y movimiento en la tablet: no guarda, no muestra y no envía imágenes, y se apaga cuando la app no está en pantalla.
 - La lista del Wi‑Fi muestra nombres de equipos; no la expongas fuera de tu red.
-- El QR de invitados muestra la clave del Wi‑Fi en la pantalla: mejor usar la red de invitados del router. La clave va en `WIFI_CLAVE` de `despliegue.env`, fuera del repositorio; el token de la aspiradora, igual.
+- El QR de invitados muestra la clave del Wi‑Fi en la pantalla: mejor usar la red de invitados del router, que no deja ver los equipos de la casa. Su nombre va en `WIFI_INVITADOS` y su clave en `WIFI_CLAVE` de `despliegue.env`, fuera del repositorio; el token de la aspiradora, igual.
+- `panel.apk` lleva esas claves adentro: el ayudante solo se la entrega a las IP de `ips_permitidas`. Si la clave de la tablet se filtra, en Apps Script ejecuta `cambiarClaveTablet`, pon la nueva en `CLAVE` de `despliegue.env`, reconstruye e instala la app.
+- Los correos sin resultado DMARC solo se aceptan si vienen firmados (DKIM) por el mismo dominio del remitente.
+- Google tiene un cupo diario de lecturas de propiedades (50.000 en una cuenta normal de Gmail): el script lee todas de una vez por consulta, y con el reloj de noche la tablet consulta cada 3 minutos en vez de cada 30 segundos.
 
 ## Soporte de pared
 

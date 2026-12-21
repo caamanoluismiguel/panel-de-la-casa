@@ -45,6 +45,34 @@ PUERTO = int(CFG.get("puerto") or CFG.get("port") or 8080)
 CACHE = {}
 
 
+def leer_permitidas():
+    """IP (o redes) que pueden usar el ayudante, de config.json → ips_permitidas.
+
+    panel.apk lleva adentro la clave del script, la del Wi-Fi y la de la aspiradora:
+    solo la tablet (y quien instale la app) debería poder bajarla.
+    """
+    redes = []
+    for x in CFG.get("ips_permitidas") or []:
+        try:
+            redes.append(ipaddress.ip_network(str(x).strip(), strict=False))
+        except ValueError:
+            print("ips_permitidas: no entiendo", repr(x), flush=True)
+    return redes
+
+
+PERMITIDAS = leer_permitidas()
+
+
+def ip_permitida(ip):
+    if not PERMITIDAS:
+        return True  # sin lista, como antes (se avisa al arrancar)
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return a.is_loopback or any(a in r for r in PERMITIDAS)
+
+
 def ahora():
     return dt.datetime.now()
 
@@ -170,6 +198,9 @@ class Manejador(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
+        if not ip_permitida(self.client_address[0]):
+            log(self.client_address[0], url.path, "rechazado: no está en ips_permitidas")
+            return self.enviar(403, b"no permitido", "text/plain")
         if url.path in ("/", "/instalar"):
             return self.enviar(200, pagina_instalar().encode("utf-8"))
         if url.path == "/panel.apk":
@@ -195,6 +226,11 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if not PERMITIDAS:
+        log("OJO: sin ips_permitidas en config.json, cualquier equipo del Wi-Fi puede bajar la app "
+            "(y las claves que lleva adentro). Pon ahí la IP fija de la tablet.")
+    else:
+        log("Solo responde a:", ", ".join(str(r) for r in PERMITIDAS))
     threading.Thread(target=bucle_fondo, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PUERTO), Manejador)
     log(f"Ayudante del panel listo: http://<esta-ip>:{PUERTO}/instalar")

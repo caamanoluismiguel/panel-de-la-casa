@@ -254,7 +254,7 @@ public class Aviso extends Activity {
             JSONArray ps = datos == null ? new JSONArray() : datos.optJSONArray("personas");
             if (ps != null && ps.length() > 1 && !para.isEmpty()) {
                 int i = indice(ps, para);
-                TextView q = texto("Ambos".equals(para) ? "los dos" : para, 12, "Ambos".equals(para) ? VERDE : PERSONA[Math.max(0, i) % 4], sansFuerte);
+                TextView q = texto("Ambos".equals(para) ? (ps.length() == 2 ? "los dos" : "todos") : para, 12, "Ambos".equals(para) ? VERDE : PERSONA[Math.max(0, i) % 4], sansFuerte);
                 q.setGravity(Gravity.START);
                 q.setPadding(0, dp(2), 0, 0);
                 textos.addView(q);
@@ -367,7 +367,7 @@ public class Aviso extends Activity {
                 public void onClick(View v) { agregarTarea(tarea, p); }
             }), margen(dp(8)));
         }
-        c.addView(chip("Para los dos", TARJETA, VERDE, true, new View.OnClickListener() {
+        c.addView(chip(ps != null && ps.length() > 2 ? "Para todos" : "Para los dos", TARJETA, VERDE, true, new View.OnClickListener() {
             public void onClick(View v) { agregarTarea(tarea, "Ambos"); }
         }), margen(dp(8)));
     }

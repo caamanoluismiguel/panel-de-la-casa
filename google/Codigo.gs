@@ -13,7 +13,7 @@
  *       PERSONAS    quiénes usan el panel, separados por coma (por ejemplo: Ana,Leo)
  *     Opcionales:
  *       LAT, LON    coordenadas para el clima (por defecto Bogotá: 4.61, -74.08)
- *       ACCION      símbolo de una acción para mostrar su precio (por ejemplo AAPL); vacío = no se muestra
+ *       ACCION      símbolo de una acción para mostrar su precio (por ejemplo AAPL); sin la propiedad o vacía = no se muestra
  *       TRM         "no" para ocultar el dólar en pesos colombianos (TRM oficial de Colombia)
  *       HOJA_VERSOS id de la hoja de Google con los versículos de la semana (ver docs/versiculos.csv)
  *  2. La zona horaria del proyecto (Configuración del proyecto) debe ser la de la casa.
@@ -25,14 +25,22 @@ const ZONA = Session.getScriptTimeZone();
 const MAX_FOTOS = 40, MAX_MENSAJES = 8, MAX_TAREAS = 40;
 
 const PROPS = PropertiesService.getScriptProperties();
-const prop_ = (k, def) => { const v = PROPS.getProperty(k); return v === null ? def : String(v).trim(); };
+// Google cuenta cada lectura de propiedades contra un cupo diario (50.000 en una cuenta normal de Gmail).
+// Por eso se leen todas de una vez por ejecución y se vuelven a leer solo al tomar el candado,
+// para que nadie escriba sobre datos viejos.
+let MEMO_ = null;
+const todas_ = () => MEMO_ || (MEMO_ = PROPS.getProperties());
+const releer_ = () => (MEMO_ = PROPS.getProperties());
+function guardarProp_(k, s) { PROPS.setProperty(k, s); todas_()[k] = s; }
+const prop_ = (k, def) => { const v = todas_()[k]; return v === undefined || v === null ? def : String(v).trim(); };
 const LAT = Number(prop_('LAT', '4.61')), LON = Number(prop_('LON', '-74.08'));
-const ACCION = prop_('ACCION', 'NTSK');
-const alias_ = () => String(PROPS.getProperty('ALIAS') || '').trim().toLowerCase();
-const personas_ = () => String(PROPS.getProperty('PERSONAS') || '')
+// sin la propiedad, o vacía o "no": no se muestra ninguna acción
+const ACCION = (/^no$/i.test(prop_('ACCION', '')) ? '' : prop_('ACCION', '')).toUpperCase();
+const alias_ = () => prop_('ALIAS', '').toLowerCase();
+const personas_ = () => prop_('PERSONAS', '')
   .split(',').map(x => x.trim()).filter(Boolean);
 const claveNueva_ = () => Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-const permitidos_ = () => String(PROPS.getProperty('PERMITIDOS') || '')
+const permitidos_ = () => prop_('PERMITIDOS', '')
   .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 
 // ------------------------------------------------------------------ versículo de la semana
@@ -101,7 +109,7 @@ function semana_() {
 
 /** La hoja de versículos se lee como CSV con el permiso de Drive que el script ya tiene. */
 function filasVersos_() {
-  const id = PROPS.getProperty('HOJA_VERSOS');
+  const id = prop_('HOJA_VERSOS', '');
   if (!id) return [];
   const r = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/export?format=csv',
     { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
@@ -158,7 +166,8 @@ function configurar() {
   if (!alias_() || !permitidos_().length) {
     throw new Error('Faltan las propiedades ALIAS y PERMITIDOS (Configuración del proyecto → Propiedades del script).');
   }
-  if (!PROPS.getProperty('CLAVE')) PROPS.setProperty('CLAVE', claveNueva_());
+  releer_();
+  if (!prop_('CLAVE', '')) guardarProp_('CLAVE', claveNueva_());
   // una clave por persona, para su reloj: se puede quitar una sin tocar las demás
   const claves = leer_('CLAVES', {});
   personas_().forEach(n => { if (!Object.values(claves).includes(n)) claves[claveNueva_()] = n; });
@@ -168,29 +177,45 @@ function configurar() {
   carpeta_();
   revisarCorreo();
   console.log('Versículo: ' + JSON.stringify(verso_()));
-  console.log('Listo. Clave de la tablet: ' + PROPS.getProperty('CLAVE'));
+  console.log('Listo. Clave de la tablet: ' + prop_('CLAVE', ''));
   Object.keys(claves).forEach(k => console.log('Clave del reloj de ' + claves[k] + ': ' + k));
+}
+
+/**
+ * Si la clave de la tablet se filtra (por ejemplo, alguien se llevó panel.apk): ejecutar desde el editor.
+ * La clave vieja deja de servir al instante. Luego: poner la nueva en google/despliegue.env (CLAVE=),
+ * reconstruir la app (android/construir.sh) e instalarla en la tablet.
+ */
+function cambiarClaveTablet() {
+  conCandado_(() => guardarProp_('CLAVE', claveNueva_()));
+  console.log('Clave nueva de la tablet: ' + prop_('CLAVE', ''));
 }
 
 // ------------------------------------------------------------------ guardado
 function leer_(k, def) {
-  const v = PROPS.getProperty(k);
+  const v = todas_()[k];
   return v ? JSON.parse(v) : def;
 }
-function escribir_(k, v) { PROPS.setProperty(k, JSON.stringify(v)); }
+function escribir_(k, v) { guardarProp_(k, JSON.stringify(v)); }
+/** Google guarda hasta 9 KB por propiedad: las listas que crecen se revisan antes de guardar. */
+function cabe_(v) { return Utilities.newBlob(JSON.stringify(v)).getBytes().length < 8500; }
+let EN_CANDADO_ = false;
 function conCandado_(fn) {
+  if (EN_CANDADO_) return fn();   // ya lo tiene esta misma ejecución (revisarCorreo)
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { return fn(); } finally { lock.releaseLock(); }
+  EN_CANDADO_ = true;
+  releer_();   // dentro del candado se trabaja con lo último guardado
+  try { return fn(); } finally { EN_CANDADO_ = false; lock.releaseLock(); }
 }
 function nuevoId_() { return Utilities.getUuid().slice(0, 8); }
 function hoy_() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'); }
 
 function carpeta_() {
-  const id = PROPS.getProperty('CARPETA_ID');
+  const id = prop_('CARPETA_ID', '');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* la borraron: se crea otra */ } }
   const c = DriveApp.createFolder(CARPETA);
-  PROPS.setProperty('CARPETA_ID', c.getId());
+  guardarProp_('CARPETA_ID', c.getId());
   return c;
 }
 
@@ -205,8 +230,10 @@ function doGet(e) {
       case 'foto': return json_(foto_(p.id));
       case 'tarea_nueva': return json_(cambiarTareas_(ts => {
         const t = String(p.texto || '').trim().slice(0, 120);
-        if (t && ts.length < MAX_TAREAS) ts.push({ id: nuevoId_(), texto: t, hecha: false,
-          para: paraQuien_(p.para), de: quien });
+        if (t && ts.length < MAX_TAREAS) {
+          ts.push({ id: nuevoId_(), texto: t, hecha: false, para: paraQuien_(p.para), de: quien });
+          if (!cabe_(ts)) ts.pop();   // la lista llegó al tope de Google: no se agrega
+        }
       }));
       case 'tarea_marcar': return json_(cambiarTareas_(ts => ts.forEach(t => {
         if (t.id === p.id) { t.hecha = !t.hecha; t.dia = hoy_(); t.por = quien; }
@@ -268,7 +295,7 @@ function iguales_(a, b) {  // comparación de tiempo constante
 function quienEs_(k) {
   k = String(k || '');
   let quien = null;
-  if (iguales_(PROPS.getProperty('CLAVE') || '', k)) quien = 'Panel';
+  if (iguales_(prop_('CLAVE', ''), k)) quien = 'Panel';
   const claves = leer_('CLAVES', {});
   Object.keys(claves).forEach(c => { if (iguales_(c, k)) quien = claves[c]; });
   return quien;
@@ -325,8 +352,9 @@ function conCache_(k, seg, fn) {
   if (v) return JSON.parse(v);
   try {
     const r = fn();
-    c.put(k, JSON.stringify(r), seg);
-    PROPS.setProperty('ULTIMO_' + k, JSON.stringify(r));
+    const s = JSON.stringify(r);
+    c.put(k, s, seg);
+    if (todas_()['ULTIMO_' + k] !== s) guardarProp_('ULTIMO_' + k, s);   // solo si cambió
     return r;
   } catch (e) {
     console.warn(k + ': ' + e);
@@ -374,7 +402,7 @@ function trm_() {
 }
 
 function accionBolsa_() {
-  const d = getJson_('https://query1.finance.yahoo.com/v8/finance/chart/' + ACCION + '?range=1d&interval=1d');
+  const d = getJson_('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ACCION) + '?range=1d&interval=1d');
   const m = d.chart.result[0].meta;
   const antes = m.chartPreviousClose || m.previousClose;
   const nombre = (m.longName || ACCION).replace(/,?\s*Inc\.?$/, '');
@@ -425,19 +453,32 @@ function revisarCorreo() {
   if (!alias) return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
+  EN_CANDADO_ = true;
+  releer_();
   try {
     const vistos = leer_('VISTOS', []);
+    // un correo que falla se vuelve a intentar en la siguiente vuelta, hasta 3 veces
+    const fallos = leer_('FALLOS', {}), fallosAntes = JSON.stringify(fallos);
     const yo = Session.getEffectiveUser().getEmail().toLowerCase();
     const hilos = GmailApp.search('to:' + alias + ' newer_than:7d', 0, 25);
     hilos.reverse().forEach(h => h.getMessages().forEach(m => {
       const id = m.getId();
       if (vistos.indexOf(id) >= 0) return;
-      vistos.push(id);
-      if ((m.getTo() + ',' + m.getCc()).toLowerCase().indexOf(alias) < 0) return;
-      try { procesar_(m, yo); } catch (e) { console.error('correo ' + id + ': ' + e); }
+      if ((m.getTo() + ',' + m.getCc()).toLowerCase().indexOf(alias) < 0) { vistos.push(id); return; }
+      try {
+        procesar_(m, yo);
+        vistos.push(id);
+        delete fallos[id];
+      } catch (e) {
+        fallos[id] = (fallos[id] || 0) + 1;
+        console.error('correo ' + id + ' (intento ' + fallos[id] + '): ' + e);
+        if (fallos[id] >= 3) { vistos.push(id); delete fallos[id]; console.error('se deja el correo ' + id); }
+      }
     }));
     escribir_('VISTOS', vistos.slice(-300));
+    if (JSON.stringify(fallos) !== fallosAntes) escribir_('FALLOS', fallos);
   } finally {
+    EN_CANDADO_ = false;
     lock.releaseLock();
   }
 }
@@ -452,9 +493,22 @@ function remitente_(m) {
 function confiable_(m, r, yo) {
   if (permitidos_().indexOf(r.correo) < 0) return false;
   const auth = String(m.getHeader('Authentication-Results') || '').toLowerCase();
+  if (!auth) return r.correo === yo;  // sin cabecera: solo si lo mandó la propia cuenta
   if (/(dmarc|spf|dkim)=fail/.test(auth)) return false;
-  if (auth) return /dmarc=pass|dkim=pass/.test(auth);
-  return r.correo === yo;  // sin cabecera: solo si lo mandó la propia cuenta
+  if (/dmarc=pass/.test(auth)) return true;
+  return dkimDelRemitente_(auth, r.correo);
+}
+
+/** Sin resultado DMARC: vale solo una firma DKIM del mismo dominio del remitente, no de cualquier dominio. */
+function dkimDelRemitente_(auth, correo) {
+  const dominio = correo.split('@')[1] || '';
+  const re = /dkim=pass[^;]*?header\.(?:i=[^@\s;]*@|d=)([a-z0-9.-]+)/g;
+  let x;
+  while ((x = re.exec(auth))) {
+    const d = x[1];
+    if (dominio && (d === dominio || dominio.endsWith('.' + d))) return true;
+  }
+  return false;
 }
 
 function textoLimpio_(m) {
@@ -495,7 +549,7 @@ function procesar_(m, yo) {
       const c = carpeta_(), fotos = leer_('FOTOS', []);
       imagenes.forEach(a => {
         const f = c.createFile(a.copyBlob().setName((asunto || 'foto') + ' ' + a.getName()));
-        fotos.unshift({ id: f.getId(), titulo: mt ? '' : asunto });
+        fotos.unshift({ id: f.getId(), titulo: mt ? '' : asunto.slice(0, 120) });
       });
       fotos.slice(MAX_FOTOS).forEach(f => { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {} });
       escribir_('FOTOS', fotos.slice(0, MAX_FOTOS));
@@ -509,8 +563,10 @@ function procesar_(m, yo) {
       const ts = leer_('TAREAS', []);
       [enAsunto].concat(texto.split('\n')).forEach(x => {
         x = x.replace(/^[\s\-*•]+/, '').trim();
-        if (x && ts.length < MAX_TAREAS) ts.push({ id: nuevoId_(), texto: x.slice(0, 120), hecha: false,
-          para: para, de: r.nombre });
+        if (x && ts.length < MAX_TAREAS) {
+          ts.push({ id: nuevoId_(), texto: x.slice(0, 120), hecha: false, para: para, de: r.nombre });
+          if (!cabe_(ts)) ts.pop();   // la lista llegó al tope de Google: no se agrega
+        }
       });
       escribir_('TAREAS', ts);
       return;

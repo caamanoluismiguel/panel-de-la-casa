@@ -156,7 +156,9 @@ final class Red {
                 .put("lista", ordenar(lista))
                 .put("enCasa", enCasa)
                 .put("hora", new SimpleDateFormat("HH:mm", Locale.US).format(new Date()))
-                .put("wifi", new JSONObject().put("nombre", ssid(c)).put("clave", BuildConfig.WIFI_CLAVE))
+                .put("wifi", new JSONObject()
+                        .put("nombre", BuildConfig.WIFI_INVITADOS.isEmpty() ? ssid(c) : BuildConfig.WIFI_INVITADOS)
+                        .put("clave", BuildConfig.WIFI_CLAVE))
                 .toString();
     }
 

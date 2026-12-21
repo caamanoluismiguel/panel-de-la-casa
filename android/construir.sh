@@ -5,6 +5,8 @@
 #   CLAVE=...                                                clave de la tablet (la da `configurar`)
 #   URL_AYUDANTE=http://192.168.1.50:8080/                   computador de la casa con server.py (opcional)
 #   WIFI_CLAVE=...                                           clave del Wi-Fi para el QR de invitados (opcional)
+#   WIFI_INVITADOS=...                                       nombre de la red de invitados del router (opcional;
+#                                                            sin él, el QR es de la red donde está la tablet)
 #   MIIO_IP=... / MIIO_TOKEN=...                             aspiradora Xiaomi (opcional; si no, de ~/projects/aspiradora/.env)
 # Los nombres de los equipos del Wi-Fi salen de ../config.json (nombres_dispositivos, ocultar_dispositivos).
 # Uso: ./construir.sh            (APK final en ../data/panel.apk)
@@ -14,7 +16,7 @@ cd "$(dirname "$0")"
 
 if [ "${1:-}" = "--prueba" ]; then
   URL_SCRIPT="https://script.google.com/macros/s/PRUEBA/exec"; CLAVE="prueba"; URL_AYUDANTE=""; SALIDA=build/prueba.apk
-  WIFI_CLAVE=""; MIIO_IP=""; MIIO_TOKEN=""; ASPIRADORA_ENV=/nada
+  WIFI_CLAVE=""; WIFI_INVITADOS=""; MIIO_IP=""; MIIO_TOKEN=""; ASPIRADORA_ENV=/nada
 else
   # shellcheck disable=SC1091
   source ../google/despliegue.env
@@ -22,6 +24,7 @@ else
 fi
 URL_MAC="${URL_AYUDANTE:-http://127.0.0.1:8080/}"
 WIFI_CLAVE="${WIFI_CLAVE:-}"
+WIFI_INVITADOS="${WIFI_INVITADOS:-}"
 ZONA="${ZONA:-America/Bogota}"   # zona horaria de la casa (la de la tablet puede estar mal)
 # aspiradora Xiaomi (opcional): IP y token del equipo, de projects/aspiradora/.env o de despliegue.env
 ASP_ENV="${ASPIRADORA_ENV:-$HOME/projects/aspiradora/.env}"
@@ -64,6 +67,7 @@ final class BuildConfig {
     static final String CLAVE = "$(esc "$CLAVE")";
     static final String URL_MAC = "$(esc "$URL_MAC")";
     static final String WIFI_CLAVE = "$(esc "$WIFI_CLAVE")";
+    static final String WIFI_INVITADOS = "$(esc "$WIFI_INVITADOS")";
     static final String ZONA = "$(esc "$ZONA")";
     static final String MIIO_IP = "$(esc "$MIIO_IP")";
     static final String MIIO_TOKEN = "$(esc "$MIIO_TOKEN")";

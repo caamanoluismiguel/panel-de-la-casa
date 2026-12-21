@@ -430,7 +430,7 @@ function render(){
   if(borrada)for(var k=0;k<(D.tareas||[]).length;k++)if(D.tareas[k].id==borrada.t.id)D.tareas.splice(k,1);
   var h="", ts=D.tareas||[], varios=(D.personas||[]).length>1;
   for(var i=0;i<ts.length;i++){var t=ts[i];
-    var quien=varios&&t.para?(t.para=="Ambos"?"los dos":t.para):"",cq=t.para=="Ambos"?"dos":"p"+Math.max(0,(D.personas||[]).indexOf(t.para))%4;
+    var quien=varios&&t.para?(t.para=="Ambos"?((D.personas||[]).length==2?"los dos":"todos"):t.para):"",cq=t.para=="Ambos"?"dos":"p"+Math.max(0,(D.personas||[]).indexOf(t.para))%4;
     h+='<div class="t'+(t.hecha?' hecha':'')+'" data-id="'+esc(t.id)+'"><span class="c'+(t.hecha?' acb':'')+'"></span><span class="txt">'+esc(t.texto)+'</span>'+
        (quien?' <span class="quien '+cq+'">'+esc(quien)+'</span>':'')+'<button class="x" data-id="'+esc(t.id)+'">×</button></div>';}
   var pend=0;for(var q=0;q<ts.length;q++)if(!ts[q].hecha)pend++;
@@ -543,8 +543,9 @@ var MI_VER=window.Panel&&Panel.version?String(Panel.version()).split("|"):["0","
 function revisarVersion(){pedir("version",{},function(ok,v){
   var nueva=ok&&v&&+v.codigo>+MI_VER[0];
   $("nuevaver").style.display=nueva&&+new Date()>avisoVerHasta&&$("capaDisp").style.display!="block"?"block":"none";});}
-var DISP=null;
-function cargarDisp(){pedir("dispositivos",{},function(ok,d){
+var DISP=null,buscandoDisp=0;
+function cargarDisp(){var ahora=+new Date();if(buscandoDisp&&ahora-buscandoDisp<3*60000)return;buscandoDisp=ahora;
+  pedir("dispositivos",{},function(ok,d){buscandoDisp=0;
   if(!ok||!d||!d.lista){DISP=null;$("disp").innerHTML="";return;}
   if(ok&&d&&d.lista){DISP=d;
   var casa=d.enCasa||[];
@@ -716,7 +717,12 @@ function mandarToque(texto){if(!texto||!TOQUE_PARA)return;var para=TOQUE_PARA;
   $("capaToque").style.display="none";$("toquetxt").blur();avisar("Toque para "+(para=="Ambos"?"todos":para)+": le llega en unos minutos",true);
   setTimeout(ocultarAviso,5000);
   pedir("toque",{para:para,texto:texto},function(ok){if(!ok){avisar("No se pudo mandar el toque. Revisa el internet.",true);setTimeout(ocultarAviso,6000);}});}
-function cargar(){pedir("datos",{},function(ok,datos){if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
+/* una sola consulta a la vez: sin internet cada una puede tardar más de un minuto y no se deben amontonar */
+var cargando=0,ultimaCarga=0;
+function cargar(){var ahora=+new Date();
+  if(cargando&&ahora-cargando<3*60000)return;
+  cargando=ultimaCarga=ahora;
+  pedir("datos",{},function(ok,datos){cargando=0;if(ok&&datos&&!datos.error){D=datos;render();}estado(ok,datos);});}
 function estado(ok,err){
   var e=$("estado");
   if(ok){e.innerHTML="";return;}
@@ -750,7 +756,8 @@ function entrarMarco(){
   if(!noche){$("marcoimg").style.backgroundImage="url("+fotoActual+")";$("marcotit").innerHTML=$("pie").innerHTML;}
   $("marcofecha").innerHTML=$("fecha").innerHTML;
   $("marco").style.display="block";brillo(noche?0.05:0.4);}
-function salirMarco(){enMarco=false;ultimoToque=+new Date();$("marco").style.display="none";brillo(-1);}
+function salirMarco(){enMarco=false;ultimoToque=+new Date();$("marco").style.display="none";brillo(-1);
+  if(+new Date()-ultimaCarga>30000)cargar();}   /* de noche se consulta poco: al volver, datos frescos */
 
 /* ---------- reloj */
 function tic(){
@@ -832,7 +839,9 @@ setInterval(function(){seg++;
   if(enMarco&&$("marco").className!="reloj"){if(seg%SEG_MARCO==0)siguienteFoto();}
   else if(seg%SEG_FOTO==0)siguienteFoto();
 },1000);
-setInterval(cargar,30*1000);   /* los avisos del reloj llegan en menos de medio minuto */
+/* de día cada 30 s (los avisos del reloj llegan en menos de medio minuto); con el reloj de noche, cada 3 minutos,
+   para no gastar el cupo diario de Google */
+setInterval(function(){if(+new Date()-ultimaCarga>=(modoReloj()?3*60000:30000)-2000)cargar();},10*1000);
 
 /* ---------- datos de ejemplo para ver el diseño en el Mac (en la tablet no se usan) */
 function ejemplo(accion,params,fn){
