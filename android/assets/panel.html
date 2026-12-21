@@ -148,6 +148,22 @@ body.noche .eq .mas,body.noche .tarj .lin{color:#AEAEB2}
 #marcofecha{display:none;position:absolute;left:0;right:0;top:63%;text-align:center;font-size:22px;font-weight:500;color:#7A1F1A}
 /* protector de noche: solo la hora, en rojo suave sobre negro */
 #marco.reloj .img,#marco.reloj #marcotit,#marco.reloj .flecha{display:none}
+/* ---------- ¡Nueva obra!: el dibujo que acaba de llegar, en grande y con su ficha de museo */
+#obra{display:none;position:absolute;left:0;top:0;right:0;bottom:0;background:#EFEBE3;color:#16161A;z-index:35}
+#obratit{position:absolute;left:32px;top:24px;right:300px;font-size:30px;font-weight:700;letter-spacing:-.6px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#obraimg{position:absolute;left:32px;top:80px;right:300px;bottom:28px;background:center no-repeat;
+  -webkit-background-size:contain;background-size:contain}
+#obraficha{position:absolute;right:28px;bottom:28px;width:244px;background:#fff;border-radius:6px;padding:16px 18px;
+  box-sizing:border-box;-webkit-box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#obraficha .oq{font-size:15px;font-weight:600}
+#obraficha .of{font-size:14px;color:#5E5E66;margin-top:1px}
+#obraficha .ot{font-family:"Serif",serif;font-style:italic;font-size:30px;line-height:1.1;margin-top:12px;word-wrap:break-word}
+#obraficha .om{font-size:14px;color:#5E5E66;margin-top:8px}
+@media (orientation:portrait){#obratit{right:32px}#obraimg{right:32px;bottom:200px}#obraficha{left:32px;right:32px;width:auto}}
+/* en el pie de la foto, el título de un dibujo va en cursiva, como en la ficha */
+.ser{font-family:"Serif",serif;font-style:italic;font-weight:400;font-size:18px}
+
 #marco.reloj #marcohora{left:0;right:0;bottom:auto;top:28%;text-align:center;font-size:150px;letter-spacing:-7px;color:#B3261E;text-shadow:none}
 #marco.reloj #marcofecha{display:block}
 
@@ -396,6 +412,8 @@ body.noche #wclave b{color:#F2F2F5}
   <div id="toqueQue"><button data-t="Pensando en ti">Pensando en ti</button><button data-t="Te mando un abrazo">Te mando un abrazo</button><button data-t="Te quiero mucho">Te quiero mucho</button><button data-t="Oye, acuérdate de lo que hablamos">Acuérdate de lo que hablamos</button></div>
   <div id="toqueOtro"><input id="toquetxt" type="text" maxlength="80" placeholder="O escribe algo corto"><button id="toqueEnviar" class="acb">Enviar</button></div></div>
 <div id="tempos"></div>
+<div id="obra"><div id="obratit"></div><div id="obraimg"></div>
+  <div id="obraficha"><div class="oq" id="obraquien"></div><div class="of" id="obrafecha"></div><div class="ot" id="obrat"></div><div class="om" id="obram"></div></div></div>
 <div id="sonando" class="acb"><div class="t1">¡Listo!</div><div class="t2" id="sonandotxt"></div><button id="apagar" class="ac">Apagar</button></div>
 
 <div id="marco"><div class="img" id="marcoimg"></div><div id="marcotit"></div><div id="marcohora"></div><div id="marcofecha"></div><div id="volver">Toca para volver</div><button id="cerrarMarco">Cerrar</button><div class="flecha izq">‹</div><div class="flecha der">›</div></div>
@@ -427,7 +445,7 @@ function pedir(accion,params,fn){
 
 /* ---------- estado */
 var GRANDE=false;try{GRANDE=localStorage.getItem("vista")=="grande";}catch(e){}
-var seg=0, ultimoMsg=null, D=null, ultimoToque=+new Date(), enMarco=false, iFoto=-1, cacheFoto={}, fotoActual="";
+var seg=0, ultimoMsg=null, D=null, ultimoToque=+new Date(), enMarco=false, iFoto=-1, cacheFoto={}, fotoActual="", nPaso=0;
 
 function render(){
   if(!D)return;
@@ -471,9 +489,10 @@ function render(){
 
   /* fotos */
   $("correo1").innerHTML=esc(D.alias||"el correo del panel");
-  var hay=(D.fotos||[]).length>0;
+  var hay=(D.fotos||[]).length>0||dibujos().length>0;
   $("sinfotos").style.display=hay?"none":"block";
   if(hay&&!fotoActual)siguienteFoto();
+  revisarObra();
 
   /* mensaje más nuevo */
   var ms=D.mensajes||[];
@@ -530,6 +549,7 @@ window.camara=function(tipo,v){
     return;}
   if(tipo=="mano"){ultimoToque=ahora;
     if(SONANDO){apagarTempo();return;}
+    if(OBRA.id){cerrarObra();return;}
     if(hojaAbierta()){cerrarHojas();return;}
     if(enMarco&&$("marco").className=="reloj"){salirMarco();return;}
     seg=0;siguienteFoto(1);}
@@ -538,6 +558,7 @@ window.camara=function(tipo,v){
 /* botón atrás de la tablet: cierra lo que esté abierto */
 window.atras=function(){
   if(SONANDO){apagarTempo();return;}
+  if(OBRA.id){cerrarObra();return;}
   if(hojaAbierta()){cerrarHojas();return;}
   if($("nueva").style.display=="block"){cancelarNueva();return;}
   if(enMarco)salirMarco();};
@@ -671,7 +692,7 @@ function revisarTempos(){var ahora=+new Date(),quedan=[],fin=null;
     if(ahora>SONANDO.hasta){if(window.Panel&&Panel.alarma)Panel.alarma(false);}
     else if(window.Panel&&Panel.alarmaSonando&&!Panel.alarmaSonando())Panel.alarma(true);}
   if(TEMPOS.length||$("tempos").innerHTML)renderTempos();}
-function sonarTempo(t){if(enMarco)salirMarco();brilloPuesto=-1;if(window.Panel&&Panel.brillo)Panel.brillo(-1);   /* alarma: brillo normal del sistema */
+function sonarTempo(t){if(OBRA.id)cerrarObra();if(enMarco)salirMarco();brilloPuesto=-1;if(window.Panel&&Panel.brillo)Panel.brillo(-1);   /* alarma: brillo normal del sistema */
   
   SONANDO={hasta:+new Date()+5*60000};$("sonandotxt").innerHTML="Pasaron "+t.min+" minutos";
   $("sonando").style.display="block";if(window.Panel&&Panel.alarma)Panel.alarma(true);}
@@ -765,9 +786,12 @@ function estado(ok,err){
 function conFoto(id,fn){if(cacheFoto[id])return fn(cacheFoto[id]);
   pedir("foto",{id:id},function(ok,d){if(ok&&d&&(d.url||d.data)){cacheFoto[id]=d.url||("data:"+d.tipo+";base64,"+d.data);fn(cacheFoto[id]);}});}
 function siguienteFoto(paso){
-  var fs=D&&D.fotos||[];if(!fs.length)return;
-  iFoto=((iFoto+(paso||1))%fs.length+fs.length)%fs.length;var f=fs[iFoto];
-  var pie=esc(f.titulo||"")+(fs.length>1?'<span class="n">'+(iFoto+1)+" de "+fs.length+"</span>":"");
+  var fs=D&&D.fotos||[],ds=dibujos();if(!fs.length&&!ds.length)return;
+  var f,pie;
+  /* cada 5 pasos hacia adelante (o siempre, si no hay fotos) sale un dibujo al azar, con su ficha en el pie */
+  if(ds.length&&(!fs.length||((paso||1)>0&&++nPaso%5==0))){f=ds[Math.floor(Math.random()*ds.length)];pie=pieDibujo(f);}
+  else{iFoto=((iFoto+(paso||1))%fs.length+fs.length)%fs.length;f=fs[iFoto];
+    pie=esc(f.titulo||"")+(fs.length>1?'<span class="n">'+(iFoto+1)+" de "+fs.length+"</span>":"");}
   conFoto(f.id,function(url){
     var im=$("img");im.style.opacity="0";
     setTimeout(function(){
@@ -776,6 +800,36 @@ function siguienteFoto(paso){
     },enMarco?0:500);
   });
 }
+/* ---------- galería de dibujos */
+function dibujos(){return D&&D.dibujos&&D.dibujos.lista||[];}
+function mesAnio(f){var p=String(f||"").split("-");return p.length<2?"":MESES[(+p[1]||1)-1]+" de "+p[0];}
+function pieDibujo(d){return '<span class="ser">'+esc(d.titulo||"Sin título")+'</span><span class="n">'+esc(d.nino)+" · "+esc(mesAnio(d.fecha))+"</span>";}
+/* ¡Nueva obra!: una vez por dibujo, ~2 minutos; nunca con el reloj de noche, una alarma o alguien usando el panel */
+var SEG_OBRA=120,OBRA={id:"",t:null,pide:"",pideT:0},OBRAS_VISTAS=null;
+function obrasVistas(){if(!OBRAS_VISTAS){OBRAS_VISTAS=[];try{OBRAS_VISTAS=JSON.parse(localStorage.getItem("obras")||"[]");}catch(e){}}return OBRAS_VISTAS;}
+function obraVista(id){var vs=obrasVistas();for(var i=0;i<vs.length;i++)if(vs[i]==id)return true;return false;}
+function obraOcupado(){return !!(SONANDO||modoReloj()||hojaAbierta()||$("nueva").style.display=="block");}
+function revisarObra(){
+  var n=D&&D.dibujos&&D.dibujos.nuevo,ahora=+new Date();
+  if(!n||!n.id||OBRA.id||obraVista(n.id)||obraOcupado())return;
+  if(OBRA.pide==n.id&&ahora-OBRA.pideT<60000)return;   /* la imagen viene en camino */
+  OBRA.pide=n.id;OBRA.pideT=ahora;
+  conFoto(n.id,function(url){
+    if(OBRA.id||obraVista(n.id)||obraOcupado())return;
+    var vs=obrasVistas();vs.push(n.id);if(vs.length>40)vs.splice(0,vs.length-40);
+    try{localStorage.setItem("obras",JSON.stringify(vs));}catch(e){}
+    mostrarObra(n,url);});}
+function mostrarObra(n,url){
+  if(enMarco)salirMarco();
+  OBRA.id=n.id;
+  $("obratit").innerHTML="¡Nueva obra de "+esc(n.nino)+"!";
+  $("obraimg").style.backgroundImage="url("+url+")";
+  $("obraquien").innerHTML=esc(n.nino);$("obrafecha").innerHTML=esc(mesAnio(n.fecha));
+  $("obrat").innerHTML=esc(n.titulo||"Sin título");$("obram").innerHTML=esc(n.tecnica||"Dibujo sobre papel");
+  $("obra").style.display="block";brillo(-1);
+  clearTimeout(OBRA.t);OBRA.t=setTimeout(cerrarObra,SEG_OBRA*1000);}
+function cerrarObra(){clearTimeout(OBRA.t);OBRA.t=null;OBRA.id="";$("obra").style.display="none";ultimoToque=+new Date();}
+
 function esNoche(){var h=local().getHours();return window.NOCHE||h>=21||h<6;}
 /* -1 = "el normal": con sensor de luz, según los lux del cuarto; sin sensor, el del sistema */
 var brilloPuesto=null;
@@ -786,6 +840,7 @@ function brillo(v){if(v<0&&LUZ.sensor&&LUZ.lux>=0&&!SONANDO)v=brilloDe(LUZ.lux);
 function entrarMarco(){
   if(SONANDO)return;
   var noche=modoReloj();
+  if(OBRA.id){if(!noche)return;cerrarObra();}   /* la obra nueva se ve hasta el final; a oscuras, el reloj */
   if(!noche&&!fotoActual)return;
   cerrarHojas();enMarco=true;$("marco").className=noche?"reloj":"";
   if(!noche){$("marcoimg").style.backgroundImage="url("+fotoActual+")";$("marcotit").innerHTML=$("pie").innerHTML;}
@@ -837,6 +892,8 @@ function tic(){
   $("vista").innerHTML=GRANDE?"Ver panel":"Ampliar foto";
   revisarTempos();
   revisarCamara();
+  if(OBRA.id&&(SONANDO||modoReloj()))cerrarObra();
+  revisarObra();   /* un dibujo que llegó de noche se muestra en la mañana */
   var escribiendo=$("nueva").style.display=="block"||$("capaAsp").style.display=="block"||$("capaToque").style.display=="block";
   if(!enMarco&&!escribiendo&&(+new Date()-ultimoToque)>MIN_MARCO*60000)entrarMarco();
 }
@@ -860,6 +917,7 @@ tocar($("minutos"),function(ev){var b=ev.target||ev.srcElement;while(b&&!b.getAt
   if(b){nuevoTempo(+b.getAttribute("data-m"));$("capaTempo").style.display="none";}});
 tocar($("activos"),function(ev){var b=ev.target||ev.srcElement,id=b.getAttribute&&b.getAttribute("data-id");if(!id)return;
   for(var i=0;i<TEMPOS.length;i++)if(String(TEMPOS[i].id)==id)TEMPOS.splice(i,1);guardarTempos();renderTempos();});
+tocar($("obra"),cerrarObra);
 tocar($("apagar"),apagarTempo);tocar($("sonando"),apagarTempo);
 tocar($("abrirAsp"),function(ev){parar(ev);abrirAsp();});
 tocar($("cerrarAsp"),cerrarAsp);
@@ -916,7 +974,9 @@ function ejemplo(accion,params,fn){
     cuentas:[{nombre:"Nochebuena",dias:5},{nombre:"Fin de año",dias:12}],
     personas:["Ana","Leo"],tareas:[{id:"a",texto:"Comprar pan para la cena",hecha:false,para:"Ana"},{id:"b",texto:"Llamar a la abuela",hecha:true,para:"Leo"},{id:"c",texto:"Preparar la clase del domingo",hecha:false,para:"Ambos"}],
     mensajes:location.hash.indexOf("nota")>=0?[{id:"m",de:"Ana",fecha:"14:02",asunto:"Llego tarde hoy",texto:"Empiecen a comer sin mí, voy saliendo de la reunión."}]:[],
-    fotos:location.hash.indexOf("sinfotos")>=0?[]:[{id:"f1",titulo:"Navidad en familia"}]};
+    fotos:location.hash.indexOf("sinfotos")>=0?[]:[{id:"f1",titulo:"Navidad en familia"}],
+    dibujos:{nuevo:location.hash.indexOf("obra")>=0?{id:"d1",nino:"Ana",titulo:"El perro volador",fecha:"2026-12-21",tecnica:"Dibujo sobre papel"}:null,
+      lista:[{id:"d1",nino:"Ana",titulo:"El perro volador",fecha:"2026-12-21"}]}};
     window.NOCHE=location.hash.indexOf("noche")>=0;GRANDE=location.hash.indexOf("grande")>=0;
     if(location.hash.indexOf("tarde")>=0)window.MOMENTO="tarde";if(location.hash.indexOf("atardecer")>=0)window.MOMENTO="atardecer";}
   if(accion=="foto")return fn(true,{url:window.FOTO_EJEMPLO||""});
