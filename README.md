@@ -259,6 +259,16 @@ Sirve para que la tablet reciba una versión nueva sin el computador prendido.
 
 La tablet pide el archivo por trozos (`version` y `app_parte`, solo con su clave) y revisa el sha256 antes de instalar. Si hay varios archivos con el mismo nombre vale el último. El script recuerda la versión 5 minutos. Una carpeta con ese nombre que te haya compartido otra persona no se usa. No pide permisos nuevos: usa los de Drive y servicios externos que ya tiene.
 
+## Bloqueo para niños
+
+Para que nadie se salga del panel y se ponga a navegar. En la tablet, **Casa → Ajustes → Bloqueo para niños → Crear PIN**. Desde ahí, si alguien toca el botón de inicio, baja la barra de avisos o abre otra app, una cortina tapa la pantalla y el panel vuelve en unos segundos. Android 4.0 no deja apagar el botón de inicio, por eso la cortina: mientras está, no se puede tocar nada.
+
+- **Salir:** en la misma página, con el PIN. Da 15 minutos; el bloqueo vuelve antes si abren el panel.
+- **Actualizar la app** no pide PIN: el bloqueo deja abrir solo el instalador de Android.
+- **PIN olvidado:** en Apps Script ejecuta `quitarPinPanel`. La tablet lo borra en menos de un minuto (de noche, hasta 3) y pide crear otro. Necesita internet.
+- Cinco PIN malos seguidos hacen esperar 5 minutos. La tablet guarda solo la huella del PIN, nunca el PIN, y no lo manda a Google.
+- No reemplaza el control parental de la tablet: conviene bloquear también el navegador ahí.
+
 ## Privacidad y seguridad
 
 - Solo los remitentes de `PERMITIDOS` pueden escribirle al panel, y el script revisa que el correo pase SPF/DKIM/DMARC (para que nadie se haga pasar por ellos).

@@ -136,6 +136,7 @@ public class MainActivity extends Activity {
             }
         });
         // Solo se carga contenido propio (assets), así que el puente no queda expuesto a páginas ajenas.
+        Guardia.revisar(this);
         web.addJavascriptInterface(new Puente(), "Panel");
         setContentView(web);
         web.loadUrl("file:///android_asset/panel.html");
@@ -194,13 +195,63 @@ public class MainActivity extends Activity {
         /** Abre el instalador de Android con la versión que ya se bajó. */
         @JavascriptInterface
         public void instalar() {
-            ui.post(new Runnable() { public void run() { actualizador.instalar(); } });
+            ui.post(new Runnable() { public void run() {
+                Guardia.dejarInstalar(actualizador.instalador());
+                actualizador.instalar();
+            } });
         }
 
         /** La página de descarga del ayudante, en el navegador. */
         @JavascriptInterface
         public void paginaInstalar() {
+            if (Guardia.bloqueado(MainActivity.this)) return;
             ui.post(new Runnable() { public void run() { actualizador.abrirPagina(); } });
+        }
+
+        /** Bloqueo para niños: {hay, espera} (espera en segundos, después de varios PIN malos). */
+        @JavascriptInterface
+        public String candado() {
+            Pin p = Guardia.pin(MainActivity.this);
+            return "{\"hay\":" + p.hay() + ",\"espera\":" + (p.espera(System.currentTimeMillis()) + 999) / 1000 + "}";
+        }
+
+        /** Todas contestan "ok", "mal", "espera" o "sin". */
+        @JavascriptInterface
+        public String candadoProbar(String pin) { return Guardia.pin(MainActivity.this).probar(pin, System.currentTimeMillis()); }
+
+        @JavascriptInterface
+        public String candadoPoner(String nuevo, String actual, String marca) {
+            String r = Guardia.pin(MainActivity.this).poner(nuevo, actual, marca, System.currentTimeMillis());
+            Guardia.revisar(MainActivity.this);
+            return r;
+        }
+
+        @JavascriptInterface
+        public String candadoQuitar(String pin) {
+            String r = Guardia.pin(MainActivity.this).quitar(pin, System.currentTimeMillis());
+            Guardia.revisar(MainActivity.this);
+            return r;
+        }
+
+        /** Con el PIN bueno, sale al inicio de la tablet por un rato. */
+        @JavascriptInterface
+        public String candadoSalir(String pin) {
+            String r = Guardia.pin(MainActivity.this).probar(pin, System.currentTimeMillis());
+            if ("ok".equals(r)) ui.post(new Runnable() { public void run() {
+                Guardia.soltar();
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .addCategory(android.content.Intent.CATEGORY_HOME)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } });
+            return r;
+        }
+
+        /** La marca de PIN olvidado que manda Google. true si con ella se borró el PIN. */
+        @JavascriptInterface
+        public boolean candadoMarca(String marca) {
+            boolean si = Guardia.pin(MainActivity.this).marca(marca);
+            if (si) Guardia.revisar(MainActivity.this);
+            return si;
         }
 
         /** Cómo va la actualización: {fase, pct, codigo, nombre, error, resultado, pagina}. */
@@ -656,6 +707,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         alFrente = true;
+        Guardia.volvio();
         ocultarBarras();
         if (luz != null) luz.abrir();
         actualizador.alVolver();
@@ -748,7 +800,10 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean foco) {
         super.onWindowFocusChanged(foco);
-        if (foco) ocultarBarras();
+        if (foco) { ocultarBarras(); return; }
+        // alguien bajó la barra de avisos o abrió las apps recientes: con el bloqueo prendido se cierran
+        if (alFrente && Guardia.bloqueado(this))
+            sendBroadcast(new android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
     }
 
     @Override

@@ -9,7 +9,7 @@ const bin = casas.find(x => fs.existsSync(path.join(x, 'javac')));
 const usar = x => bin ? path.join(bin, x) : x;
 const hayJava = spawnSync(usar('javac'), ['-version']).status === 0;
 
-for (const [que, clase] of [['la cola que cuida el teclado', 'ColaPantalla'], ['la descarga de la versión nueva', 'Descarga']])
+for (const [que, clase] of [['la cola que cuida el teclado', 'ColaPantalla'], ['la descarga de la versión nueva', 'Descarga'], ['el PIN para salir del panel', 'Pin']])
 test(que + ' (Java)', { skip: hayJava ? false : 'no hay JDK' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cola-'));
   try {

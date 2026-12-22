@@ -37,6 +37,11 @@
     { ip: '192.168.1.90', mac: 'aa:bb:cc:00:00:07', nombre: 'Sin nombre', marca: 'Samsung', nuevo: true, desde: '21 de diciembre' }, { ip: '192.168.1.91', mac: 'aa:bb:cc:00:00:08', nombre: 'Sin nombre', privada: true }] };
   E.version = { codigo: 0 };
   E.red = true;
+  /* la app de mentiras, para ver el bloqueo para niños */
+  E.candado = function (hay, r) {
+    window.Panel = { candado: function () { return JSON.stringify({ hay: hay, espera: 0 }); }, candadoProbar: function () { return r; }, ultimo: function () { return ''; }, version: function () { return '1|21 dic, 19:09'; },
+      pedir: function (a, q, id) { window.EJEMPLO(a, JSON.parse(q), function (ok, v) { window.__resp(id, ok, typeof v === 'string' ? v : JSON.stringify(v)); }); } };
+  };
   window.EJEMPLO = function (a, q, fn) {
     if (E.mudo && E.mudo[a]) return;
     setTimeout(function () {

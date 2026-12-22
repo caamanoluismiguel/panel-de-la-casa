@@ -807,6 +807,15 @@ function trozoApp_(f, ini, largo) {
 }
 
 /**
+ * Para ejecutar desde el editor si olvidaron el PIN para salir del panel: en menos de un minuto la tablet lo borra
+ * y pide crear otro. El PIN nunca llega a Google; solo se manda la orden, con la hora.
+ */
+function quitarPinPanel() {
+  PROPS.setProperty('PIN_BORRADO', String(Date.now()));
+  console.log('Listo. La tablet borra el PIN la próxima vez que consulte (de noche, hasta 3 minutos).');
+}
+
+/**
  * Para ejecutar desde el editor después de subir una versión: crea la carpeta si falta y dice en el registro si
  * panel.apk es de verdad el de version.json. Es lo único que carga el archivo entero.
  */
@@ -935,6 +944,7 @@ function datos_() {
     mensajes: leer_('MENSAJES', []),
     fotos: leer_('FOTOS', []),
     dibujos: dibujosDatos_(),
+    pinBorrado: PIDE_.tablet ? prop_('PIN_BORRADO', '') : undefined,   // ver quitarPinPanel
   };
 }
 

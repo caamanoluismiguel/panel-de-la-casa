@@ -185,6 +185,16 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .v.grande #hoy,.v.grande.conmsg #hoy,.v.grande.contempo #hoy{left:226px;right:14px;width:auto;top:auto;bottom:14px;height:262px}
 .v.grande #bmsg,.v.grande.contempo #bmsg{left:14px;right:auto;width:200px;top:auto;bottom:14px}
 
+/* ---------- PIN para salir del panel */
+#pinizq{float:left;width:44%}#pintec{float:right;width:324px}
+.v #pinizq{float:none;width:auto}.v #pintec{float:none;margin:14px auto 0}
+#pinpun{margin:22px 0 18px;height:28px}
+#pinpun i{float:left;width:22px;height:22px;margin-right:18px;border:3px solid #5E5E66;border-radius:14px}
+#pinpun i.x{background:#16161A;border-color:#16161A}
+.noche #pinpun i{border-color:#AEAEB2}.noche #pinpun i.x{background:#F2F2F5;border-color:#F2F2F5}
+#pintec .b{width:96px;height:64px;padding:0;margin:0 6px 12px;border-radius:20px;font-size:26px}
+#pintec .b.ch{font-size:17px}
+
 /* ---------- páginas de la casa */
 .gru{overflow:hidden}
 .gru .gt{font-weight:600;margin:2px 0 8px}
@@ -506,7 +516,7 @@ window.camara=function(tipo,v){
 };
 
 /* ---------- navegación. Botón atrás de la tablet: cierra lo que esté abierto */
-var PADRE={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio",tiempo:"casa",aspiradora:"casa",wifi:"casa",invitados:"casa",cielo:"casa",fechas:"casa",ajustes:"casa"};
+var PADRE={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio",tiempo:"casa",aspiradora:"casa",wifi:"casa",invitados:"casa",cielo:"casa",fechas:"casa",ajustes:"casa",candado:"ajustes"};
 var RAIZ={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio"};
 var CAMPOS=["nuevatxt","toquetxt"];
 function esFormulario(){return PAG=="nueva"||PAG=="escribir";}
@@ -522,6 +532,7 @@ function ir(p,arg){
   if(VER.abierto)cerrarVer();
   var otra=p!=PAG||String(arg||"")!=ARG;
   PAG=p;ARG=String(arg||"");
+  if(otra)PIN=pinNuevo();
   if(otra){cambioPag=+new Date();
     if(p=="aspiradora")aspPedir("estado");
     if(p=="wifi")cargarDisp();
@@ -580,6 +591,8 @@ function franja(){
   else if(EQNUEVO)c="info",t=EQNUEVO,b=boton("vernuevo","Ver")+'<span class="x52" data-a="eqlisto">'+ic("x")+"</span>";
   else if(hayVersion()&&+new Date()>avisoVerHasta&&PAG!="ajustes")c="info",t=ACT.fase=="lista"?"La versión nueva ya se descargó. Falta instalarla.":"Hay una versión nueva del panel.",
     b=boton("go:ajustes","Ver")+'<span class="x52" data-a="verluego">'+ic("x")+"</span>";
+  else if(CAN&&!CAN.hay&&!leeLocal("sinCandado")&&PAG!="candado")c="info",t="Falta crear el PIN para que los niños no se salgan del panel.",
+    b=boton("go:candado","Crear PIN")+'<span class="x52" data-a="sinpin">'+ic("x")+"</span>";
   FRANJA=t;
   if(t){poner("franjatxt","<div><span>"+esc(t)+"</span></div>");poner("franjabot",b);$("franja").className=c+(b?" bots":"");}}
 
@@ -1002,6 +1015,8 @@ function ponerDatos(datos,siempre){
   sanos(datos);var firma="";try{firma=JSON.stringify(datos).replace(/"actualizado":"[^"]*",?/,"");}catch(e){}
   var srv=Date.parse(datos.actualizado);if(srv)DESFASE=srv-new Date();
   if(!siempre&&!PEND.length&&firma&&firma===firmaDatos&&D){D.actualizado=datos.actualizado;return;}
+  /* PIN olvidado: el dueño lo borra desde su cuenta (quitarPinPanel en Codigo.gs) */
+  if(datos.pinBorrado&&window.Panel&&Panel.candadoMarca&&Panel.candadoMarca(String(datos.pinBorrado))){PIN=pinNuevo();llega("Se borró el PIN del panel. Crea uno nuevo","es","Crear",function(){ir("candado");},20000);}
   firmaDatos=firma;D=mezclar(datos,true);limpiarBorrar(datos);render();revisarNuevos();}
 /* los datos cambiaron: se quita lo que se está borrando y se pinta */
 function render(){if(!D)return;
@@ -1324,6 +1339,7 @@ PAGINAS.ajustes=function(){
   var g=!!(VERT?VISTA.v:VISTA.h),b=window.Panel&&Panel.bateria?String(Panel.bateria()).split(","):[],act=D&&D.actualizado?Date.parse(D.actualizado):0;
   return {t:"Ajustes",c:'<div class="c">'+
     fila("Pantalla de inicio",(VERT?"En vertical":"En horizontal")+". Cada orientación guarda la suya",boton("dis:0","Tareas",g?"":"ab")+" "+boton("dis:1","Foto grande",g?"ab":""),1)+
+    (CAN?fila("Bloqueo para niños",CAN.hay?"Prendido. Para salir del panel se pide el PIN":"Apagado. Cualquiera puede salirse del panel",boton("go:candado",CAN.hay?"Salir del panel":"Crear PIN",CAN.hay?"":"ab")):"")+
     filaVersion()+
     fila("Conexión",CONEX.fallas?"Sin conexión ahora. "+(act?"Los datos son de las "+horaDe(act):"Todavía no hay datos")+(CONEX.err?"<br>"+esc(CONEX.err.substr(0,120)):""):act?"Datos de las "+horaDe(act)+(api2()?"":". El script es de una versión anterior"):"Conectando…")+
     (b.length>=2?fila("Batería de la tablet",esc(b[0])+" %"+(b[1]=="1"?", cargando":", sin cargador")+(b.length>=4&&+b[2]>0?", "+esc(String(b[2]).replace(".",","))+" °C":"")):"")+
@@ -1331,6 +1347,37 @@ PAGINAS.ajustes=function(){
     fila("Cámara",(CAM.ok===false?"No disponible":CAM.activa?"Prendida":"Apagada")+". Solo mide luz y movimiento; no guarda imágenes")+
     fila("Noche","De 9 p. m. a 6 a. m., sin sonidos de mensajes")+
     fila("Sonido","Revisa que se oiga desde la cocina",boton("sonido","Probar"))+"</div>"};};
+
+/* ---------- bloqueo para niños. El PIN lo guarda y lo revisa la app (Pin.java); aquí solo se teclea.
+   pasos: entrar → menu; crear → repetir. actual: el PIN bueno, solo mientras la página está abierta */
+var CAN=null,PIN=pinNuevo();
+function leeLocal(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
+function verCandado(){CAN=null;if(window.Panel&&Panel.candado)try{CAN=JSON.parse(Panel.candado());}catch(e){}}
+function pinNuevo(){if(window.Panel&&Panel.candado)verCandado();return {paso:CAN&&CAN.hay?"entrar":"crear",d:"",primero:"",actual:"",nota:""};}
+function pinMalo(r){verCandado();PIN.d="";PIN.nota=r=="espera"?"Demasiados intentos. Espera "+Math.max(1,Math.ceil((CAN&&CAN.espera||60)/60))+" min":"Ese no es el PIN. Prueba otra vez";}
+function pinListo(){var d=PIN.d,r;PIN.d="";PIN.nota="";
+  if(PIN.paso=="entrar"){r=Panel.candadoProbar(d);if(r=="ok"){PIN.paso="menu";PIN.actual=d;}else pinMalo(r);}
+  else if(PIN.paso=="crear"){PIN.primero=d;PIN.paso="repetir";}
+  else if(d!=PIN.primero){PIN.paso="crear";PIN.primero="";PIN.nota="No coinciden. Empieza otra vez";}
+  else{r=Panel.candadoPoner(d,PIN.actual,String(D&&D.pinBorrado||""));
+    if(r=="ok"){guardarLocal("sinCandado","");ir("ajustes");llega("PIN guardado. Para salir del panel toca pedirlo","ok");}
+    else{PIN.paso="crear";PIN.primero="";PIN.nota="No se pudo guardar. Prueba otra vez";}}}
+/* si nadie sigue tecleando, se cierra: nadie debe encontrarse el menú abierto */
+function vencePin(){if(PAG=="candado"&&+new Date()-ultimoToque>30000)ir("ajustes");}
+PAGINAS.candado=function(){
+  var p=PIN.paso,h="",i,q=["1","2","3","4","5","6","7","8","9"];
+  if(!CAN)return {t:"Bloqueo para niños",c:'<div class="c">Esta versión de la app no tiene bloqueo.</div>'};
+  if(p=="menu")return {t:"Bloqueo para niños",c:'<div class="c">'+
+    fila("Salir del panel","Puedes usar la tablet 15 minutos. Después vuelve sola al panel",boton("pinsalir","Salir","ab"),1)+
+    fila("Cambiar el PIN","El de ahora deja de servir",boton("pincambiar","Cambiar"))+
+    fila("Quitar el bloqueo","Cualquiera podrá salirse del panel",boton("pinquitar","Quitar"))+"</div>"};
+  for(i=0;i<9;i++)h+=boton("pin:"+q[i],q[i]);
+  h+=boton("volver","Cancelar","ch")+boton("pin:0","0")+boton("pinborra","Borrar","ch");
+  var pun="";for(i=0;i<4;i++)pun+='<i'+(i<PIN.d.length?' class="x"':"")+"></i>";
+  return {t:"Bloqueo para niños",c:'<div class="c" style="overflow:hidden"><div id="pinizq"><div class="g" style="font-size:24px;line-height:1.25">'+
+    (p=="entrar"?"Escribe el PIN":p=="crear"?"Escoge un PIN de 4 números":"Escríbelo otra vez")+'</div><div id="pinpun">'+pun+"</div>"+
+    (PIN.nota?'<span class="es no">'+esc(PIN.nota)+"</span>":'<div class="m">'+(p=="entrar"?"Es para los papás.":"Que los niños no lo sepan. Se pide para salir del panel.")+"</div>")+
+    '</div><div id="pintec">'+h+"</div></div>"};};
 
 function esNoche(){var h=local().getHours();return !!window.NOCHE||h>=21||h<6;}
 /* -1 = "el normal": con sensor de luz, según los lux del cuarto; sin sensor, el del sistema */
@@ -1484,7 +1531,7 @@ function tic(){
   if(enMarco&&($("marco").className=="reloj")!=modoReloj()){salirMarco();ultimoToque=0;}
   clases();
   for(var k in RECIEN)if(+new Date()-RECIEN[k]>8000){delete RECIEN[k];if(PAG=="inicio"||PAG=="tareas")pintar();}
-  revisarTempos();
+  revisarTempos();vencePin();
   enviarPend();revisarMsj();revisarBorrar();
   revisarCamara();
   revisarSensor();
@@ -1553,7 +1600,13 @@ var AC={
   buscar:function(){revisarVersion(true);},
   bajar:function(){if(window.Panel&&Panel.actualizar){ACT={fase:"bajando",pct:0,nombre:NUEVA&&NUEVA.nombre||ACT.nombre||""};pintar();Panel.actualizar();}},
   instalar:function(){if(window.Panel&&Panel.instalar)Panel.instalar();},
-  pagina:function(){if(window.Panel&&Panel.paginaInstalar)Panel.paginaInstalar();},
+  pin:function(n){if(PIN.d.length>=4)return;PIN.d+=n;PIN.nota="";if(PIN.d.length==4)pinListo();pintar();},
+  pinborra:function(){PIN.d=PIN.d.substr(0,PIN.d.length-1);pintar();},
+  pincambiar:function(){PIN.paso="crear";PIN.d="";PIN.nota="";pintar();},
+  pinsalir:function(){var r=Panel.candadoSalir(PIN.actual);if(r=="ok"){ir("inicio");avisar("Listo. En 15 minutos vuelve el panel");}else{PIN.paso="entrar";pinMalo(r);pintar();}},
+  pinquitar:function(){var r=Panel.candadoQuitar(PIN.actual);if(r=="ok"){guardarLocal("sinCandado",1);ir("ajustes");avisar("Bloqueo quitado. Cualquiera puede salirse del panel","es");}else{PIN.paso="entrar";pinMalo(r);pintar();}},
+  sinpin:function(){guardarLocal("sinCandado",1);pintar();},
+  pagina:function(){if(CAN&&CAN.hay)return avisar("Primero sal del panel con el PIN, desde Bloqueo para niños","es");if(window.Panel&&Panel.paginaInstalar)Panel.paginaInstalar();},
   sonido:function(){if(window.Panel&&Panel.sonar)Panel.sonar();avisar("Debió sonar ahora. Si no lo oíste, sube el volumen");},
   salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta
 };

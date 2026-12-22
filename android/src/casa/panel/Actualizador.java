@@ -248,15 +248,25 @@ final class Actualizador {
         }
     }
 
+    private Intent abrirInstalador() {
+        return new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.fromFile(apk()), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Qué app instala en esta tablet: el bloqueo para niños la deja abrir. */
+    String instalador() {
+        android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(abrirInstalador(), 0);
+        return r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+    }
+
     /** Abre el instalador de Android. La versión esperada queda anotada antes, porque al instalar la app se cierra. */
     void instalar() {
         try {
             int cod = prefs.getInt("act_codigo", 0);
             revisar(apk(), cod);
             prefs.edit().putInt("act_esperada", cod).putBoolean("act_abierto", true).commit();
-            c.startActivity(new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(Uri.fromFile(apk()), "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            c.startActivity(abrirInstalador());
             poner("instalando", 100, "");
         } catch (Throwable t) {
             prefs.edit().remove("act_abierto").commit();
