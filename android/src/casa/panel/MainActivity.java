@@ -431,6 +431,7 @@ public class MainActivity extends Activity {
     /** El Wi-Fi, la aspiradora y las versiones los ve la propia tablet; el resto viene de Google. */
     private String atender(String accion, String params, String orden) throws Exception {
         if ("dispositivos".equals(accion)) return Red.escanear(this);
+        if ("cielo".equals(accion)) return Cielo.estado(this);
         if ("aspiradora".equals(accion)) return laAspiradora().hacer(orden);
         if ("version".equals(accion)) return actualizador.version();
         if ("mini".equals(accion)) return miniatura(texto(params, "id", ""));

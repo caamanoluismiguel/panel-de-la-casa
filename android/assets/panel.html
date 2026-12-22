@@ -228,6 +228,7 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .ba i{display:block;height:12px}
 .nue{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:#C2185B;border-radius:11px;padding:0 9px;line-height:22px;margin-left:8px}
 .noc{background:#17182B;color:#fff}
+.ven{overflow:hidden}.venf{height:150px;margin:0 0 12px;background:#000 center center no-repeat;-webkit-background-size:cover;background-size:cover;border-radius:12px}
 .noc canvas{display:block;margin:6px auto 12px}
 #qr{display:block;border-radius:8px}
 
@@ -1123,11 +1124,21 @@ function cieloCuando(e){var d=local(new Date(e.t)),h=local(),
   return (dd<=0?"hoy":dd==1?"mañana":e.dia)+(e.hora?" "+e.hora:"");}
 function cieloLinea(){var c=D&&D.cielo,e=c?cieloProximo():null;
   return c?(c.linea||"")+(e&&e.t-new Date()<12*3600000?" · "+e.corto+" "+cieloCuando(e):""):"";}
+/* Lo que ve el celular de la ventana. La página de arriba dice qué hay; esto dice si de verdad se ve. */
+var VENT=null,ventT=0,ventPide=false;
+function cargarVentana(){if(ventPide)return;ventPide=true;pedir("cielo",{},function(ok,d){ventPide=false;if(ok&&d){VENT=d.hay?d:null;ventT=+new Date();if(PAG=="cielo"&&!enMarco)pintar();}});}
+function ventana(){return VENT&&+new Date()-ventT<20*60000?VENT:null;}
+function ventanaDice(){var v=ventana();return v&&v.mirando&&v.claro?"Está despejado":"";}
+function ventanaHtml(){var v=ventana(),h,i,l;if(!v)return "";
+  h='<div class="c ven">'+(v.foto?'<div class="venf" style="background-image:url(\''+esc(v.foto)+'\')"></div>':"")+'<div class="g" style="font-size:22px;line-height:1.2">'+esc(v.titulo)+"</div>";
+  for(l=v.lineas||[],i=0;i<l.length;i++)h+='<p class="m" style="margin:4px 0 0">'+esc(l[i])+"</p>";
+  return h+"</div>";}
 PAGINAS.cielo=function(){
   var c=D&&D.cielo,h="",i,a=+new Date();
+  if(!c&&ventana())return {t:"Cielo de esta noche",c:ventanaHtml()};
   if(!c)return {t:"Cielo de esta noche",c:'<div class="c vacia" style="padding:18px">El cielo de hoy todavía no ha llegado.</div>'};
   var p=String(c.linea||"").split(" · "),m=/(\d+)\s*%/.exec(p[0]),ev=c.eventos||[];
-  h='<div class="dos"><div class="c noc">'+(m?'<canvas id="luna" width="300" height="300" style="width:200px;height:200px"></canvas>':"")+'<b style="font-size:24px">'+esc(p[0].replace(/\s*\d+\s*%/,""))+"</b>"+(m?"<br>"+m[1]+" % iluminada":"")+'</div></div><div class="dos"><div class="c">';
+  h='<div class="dos"><div class="c noc">'+(m?'<canvas id="luna" width="300" height="300" style="width:200px;height:200px"></canvas>':"")+'<b style="font-size:24px">'+esc(p[0].replace(/\s*\d+\s*%/,""))+"</b>"+(m?"<br>"+m[1]+" % iluminada":"")+'</div></div><div class="dos">'+ventanaHtml()+'<div class="c">';
   var filas=[];
   for(i=0;i<ev.length;i++)if(ev[i].f>a)filas.push([cieloCuando(ev[i]),ev[i].texto]);
   if(p.length>1)filas.push(["Se ven",p.slice(1).join(" · ")]);
@@ -1400,7 +1411,7 @@ function entrarMarco(){
 function pintarMarco(){
   var c=$("marco").className,m=nuevos()[0],i,h="",l,n=0;
   if(!c){poner("marcotit",m?esc(m.de+": "+m.tit):FOTO.pie);return;}
-  if(c=="reloj"){poner("marcocielo",(m?"Mensaje nuevo de "+esc(m.de)+"<br>":"")+esc(cieloLinea()));return;}
+  if(c=="reloj"){poner("marcocielo",(m?"Mensaje nuevo de "+esc(m.de)+"<br>":"")+(ventanaDice()&&cieloLinea()?ventanaDice()+" · ":ventanaDice())+esc(cieloLinea()));return;}
   if(m)h='<div class="pil ab">'+esc(m.de+": "+m.tit)+"</div>";
   for(l=deGrupo(0),i=0;i<l.length&&n<(m||VERT?2:3);i++)if(!l[i].hecha){n++;h+='<div class="gra">'+esc(l[i].texto)+' <span class="q '+claseDe(l[i].para)+'">'+esc(nombreDe(l[i].para))+"</span></div>";}
   if(!n)h+='<div class="gra">'+(D?"Todo listo por hoy":"Sin datos todavía")+"</div>";
@@ -1637,6 +1648,7 @@ tic();cargar();cargarDisp();
 if(D)revisarNuevos();        /* lo que ya se sabía no suena al arrancar */
 if(ACT.resultado=="actualizado"){avisar("Panel actualizado a la versión del "+MI_VER[1],"ok","",null,30000);if(window.Panel&&Panel.actualizacionVista)Panel.actualizacionVista();}
 setInterval(cargarDisp,3*60*1000);
+setTimeout(cargarVentana,20*1000);setInterval(cargarVentana,5*60*1000);
 revisarVersion();setInterval(function(){revisarVersion();},60*60*1000);
 revisarBateria();
 setInterval(function(){tic();seg++;
