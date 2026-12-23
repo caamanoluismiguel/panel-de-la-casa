@@ -369,7 +369,7 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <div id="franja"><div id="franjatxt"></div><div id="franjabot"></div></div>
 <div id="aviso"><div id="avisotxt"></div></div>
 
-<div id="ver" class="ov"><div class="fu" id="verimg"></div><div id="verpie"><button class="b iz" data-a="cerrarver">Cerrar</button><button class="b de" data-a="mov:1">Siguiente</button><button class="b de" data-a="mov:-1">Anterior</button><div id="vertit"></div></div></div>
+<div id="ver" class="ov"><div class="fu" id="verimg"></div><div id="verpie"><button class="b iz" data-a="cerrarver">Cerrar</button><button class="b de" data-a="mov:1">Siguiente</button><button class="b de" data-a="mov:-1">Anterior</button><button class="b iz" data-a="quitarver" style="margin-left:10px">Quitar</button><div id="vertit"></div></div></div>
 
 <div id="marco" data-a="salirmarco"><div class="fu" id="marcoimg"></div><div id="marcohora"></div><div id="marcotit"></div><div id="marcolista"></div><div id="marcofecha"></div><div id="marcocielo"></div><div id="marcotempo" class="ab"></div></div>
 <div id="obra" class="ov" data-a="cerrarobra"><div id="obratit"></div><div id="obraimg"></div><div id="obraficha"><div class="se" id="obrat"></div><div class="m cor" id="obram"></div></div></div>
@@ -638,7 +638,7 @@ function pintarInicio(){
   var q=D&&D.cuentas&&D.cuentas[0];
   poner("cclima",(c?'<div class="cor"><span class="gr">'+esc(c.temp)+'°</span> <span class="m s">'+esc(c.desc)+"</span></div>":"")+
     (q?'<div class="s dosl"><b class="a">'+esc(q.nombre)+"</b> "+cuanto(q.dias)+"</div>":"")+(!c&&!q?'<div class="m">Fechas y clima</div>':""));
-  var hay=D&&(D.fotos||[]).length>0||dibujos().length>0;
+  var hay=lista("f").length>0||lista("d").length>0;
   poner("correo1",esc(D&&D.alias||"el correo del panel"));
   mostrar("sinfotos",!hay);mostrar("pie",!!FOTO.pie&&hay);
   if(hay&&!FOTO.url)siguienteFoto();}
@@ -1031,13 +1031,21 @@ function estado(ok,err){var antes=sinConexion();
 /* ---------- fotos y galería de dibujos */
 var cacheFoto={},MINI={},iFoto=-1,nPaso=0,FOTO={url:"",pie:"",k:"f",i:0},VER={abierto:false,k:"f",i:0},CUANTAS=9,ALBUM="f";
 function dibujos(){return D&&D.dibujos&&D.dibujos.lista||[];}
-function lista(k){return k=="d"?dibujos():D&&D.fotos||[];}
+function lista(k){var l=k=="d"?dibujos():D&&D.fotos||[],r=[],i;if(!QUITADAS.length)return l;
+  for(i=0;i<l.length;i++)if(QUITADAS.indexOf(l[i].id)<0)r.push(l[i]);return r;}
+/* quitar una foto solo la esconde en esta tablet: la original sigue en Google o en el S21, y se devuelve en Ajustes */
+var QUITADAS=leerLocal("fotosQuitadas",[]);
+function quitarFoto(id){if(!id||QUITADAS.indexOf(id)>=0)return;QUITADAS.push(id);trasQuitar();
+  avisar("Foto quitada de la tablet","ok","Deshacer",function(){var i=QUITADAS.indexOf(id);if(i>=0)QUITADAS.splice(i,1);trasQuitar();},6000);}
+function trasQuitar(){guardarLocal("fotosQuitadas",QUITADAS);
+  if(FOTO.id&&QUITADAS.indexOf(FOTO.id)>=0){FOTO={url:"",pie:"",k:"f",i:0,id:""};$("img").style.backgroundImage="";$("marcoimg").style.backgroundImage="";}
+  pintar();}
 function mesAnio(f){var p=String(f||"").split("-");return p.length<2?"":MESES[(+p[1]||1)-1]+" de "+p[0];}
 function pieDe(k,f){return k=="d"?'<span class="se">'+esc(f.titulo||"Sin título")+"</span> · "+esc(f.nino):esc(f.titulo||"");}
 function conFoto(id,fn,mini){var c=mini?MINI:cacheFoto;if(c[id])return fn(c[id]);
   pedir(mini?"mini":"foto",{id:id},function(ok,d){if(ok&&d&&(d.url||d.data)){c[id]=d.url||("data:"+d.tipo+";base64,"+d.data);fn(c[id]);}});}
 function siguienteFoto(paso){
-  var fs=lista("f"),ds=dibujos(),k="f",i;if(!fs.length&&!ds.length)return;
+  var fs=lista("f"),ds=lista("d"),k="f",i;if(!fs.length&&!ds.length)return;
   /* cada 5 pasos hacia adelante (o siempre, si no hay fotos) sale un dibujo al azar, con su ficha en el pie */
   if(ds.length&&(!fs.length||((paso||1)>0&&++nPaso%5==0))){k="d";i=Math.floor(Math.random()*ds.length);}
   else i=iFoto=((iFoto+(paso||1))%fs.length+fs.length)%fs.length;
@@ -1072,7 +1080,7 @@ function obraVista(id){return OBRAS_VISTAS.indexOf(id)>=0;}
 function obraOcupado(){return !!(FIESTA.activa||SONANDO||modoReloj()||ocupada());}
 function revisarObra(){
   var n=D&&D.dibujos&&D.dibujos.nuevo,ahora=+new Date();
-  if(!n||!n.id||OBRA.id||obraVista(n.id)||obraOcupado())return;
+  if(!n||!n.id||OBRA.id||QUITADAS.indexOf(n.id)>=0||obraVista(n.id)||obraOcupado())return;
   if(OBRA.pide==n.id&&ahora-OBRA.pideT<60000)return;   /* la imagen viene en camino */
   OBRA.pide=n.id;OBRA.pideT=ahora;
   conFoto(n.id,function(url){
@@ -1125,14 +1133,15 @@ function cieloCuando(e){var d=local(new Date(e.t)),h=local(),
 function cieloLinea(){var c=D&&D.cielo,e=c?cieloProximo():null;
   return c?(c.linea||"")+(e&&e.t-new Date()<12*3600000?" · "+e.corto+" "+cieloCuando(e):""):"";}
 /* Lo que ve el celular de la ventana. La página de arriba dice qué hay; esto dice si de verdad se ve. */
-var VENT=null,ventT=0,ventPide=false;
-function cargarVentana(){if(ventPide)return;ventPide=true;pedir("cielo",{},function(ok,d){ventPide=false;if(ok&&d){VENT=d.hay?d:null;ventT=+new Date();if(PAG=="cielo"&&!enMarco)pintar();}});}
-function ventana(){return VENT&&+new Date()-ventT<20*60000?VENT:null;}
+var VENT=leerLocal("ventana",null),ventT=0,ventPide=false;   /* la última foto se queda aunque el celular se apague */
+function cargarVentana(){if(ventPide)return;ventPide=true;pedir("cielo",{},function(ok,d){ventPide=false;if(ok&&d){VENT=d.hay?d:null;ventT=+new Date();guardarLocal("ventana",VENT&&!VENT.mirando&&VENT.foto?VENT:null);if(PAG=="cielo"&&!enMarco)pintar();}});}
+function cieloFoto(v){var m=v&&!v.mirando&&/(\d+)\.jpg$/.exec(v.foto||"");return m?"cielo"+m[1]:"";}
+function ventana(){var id=cieloFoto(VENT);return VENT&&(id?QUITADAS.indexOf(id)<0:+new Date()-ventT<20*60000&&(VENT.foto||(VENT.lineas||[]).length))?VENT:null;}
 function ventanaDice(){var v=ventana();return v&&v.mirando&&v.claro?"Está despejado":"";}
 function ventanaHtml(){var v=ventana(),h,i,l;if(!v)return "";
   h='<div class="c ven">'+(v.foto?'<div class="venf" style="background-image:url(\''+esc(v.foto)+'\')"></div>':"")+'<div class="g" style="font-size:22px;line-height:1.2">'+esc(v.titulo)+"</div>";
   for(l=v.lineas||[],i=0;i<l.length;i++)h+='<p class="m" style="margin:4px 0 0">'+esc(l[i])+"</p>";
-  return h+"</div>";}
+  return h+(cieloFoto(v)?'<div style="margin-top:10px">'+boton("quitarcielo","Quitar foto")+"</div>":"")+"</div>";}
 PAGINAS.cielo=function(){
   var c=D&&D.cielo,h="",i,a=+new Date();
   if(!c&&ventana())return {t:"Cielo de esta noche",c:ventanaHtml()};
@@ -1356,6 +1365,7 @@ PAGINAS.ajustes=function(){
     (b.length>=2?fila("Batería de la tablet",esc(b[0])+" %"+(b[1]=="1"?", cargando":", sin cargador")+(b.length>=4&&+b[2]>0?", "+esc(String(b[2]).replace(".",","))+" °C":"")):"")+
     fila("Luz del cuarto",(LUZ.sensor?"Con el sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando la primera lectura"):"Con la cámara"+(LUZ.hay?". El sensor marca "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"nada todavía")+" y se usa cuando vea luz":""))+(CAM.oscuro?". Está oscuro":""))+
     fila("Cámara",(CAM.ok===false?"No disponible":CAM.activa?"Prendida":"Apagada")+". Solo mide luz y movimiento; no guarda imágenes")+
+    (QUITADAS.length?fila("Fotos quitadas",(QUITADAS.length==1?"1 foto escondida":QUITADAS.length+" fotos escondidas")+" en esta tablet",boton("devolverfotos","Devolver todas")):"")+
     fila("Noche","De 9 p. m. a 6 a. m., sin sonidos de mensajes")+
     fila("Sonido","Revisa que se oiga desde la cocina",boton("sonido","Probar"))+"</div>"};};
 
@@ -1509,11 +1519,11 @@ function confeti(ms){var cv=$("confeti"),x=cv.getContext&&cv.getContext("2d");if
 /* fotos del año (y en un cumpleaños, primero los dibujos de ese niño si la galería existe) */
 function fotosDeFiesta(anio,nino){FIESTA.fase="fotos";
   var lista=[],listo=0,junta=function(){if(++listo<2)return;
-    if(!lista.length){var fs=(D&&D.fotos)||[];for(var i=0;i<fs.length;i++)lista.push({id:fs[i].id,pie:fs[i].titulo||""});}
+    if(!lista.length){var fs=(D&&D.fotos)||[];for(var i=0;i<fs.length;i++)if(QUITADAS.indexOf(fs[i].id)<0)lista.push({id:fs[i].id,pie:fs[i].titulo||""});}
     if(!lista.length){fiestaTimer(terminarFiesta,60000);return;}
     FIESTA.fotos=lista;FIESTA.i=0;poner("fiestaTit","");poner("fiestaSub","");
     mostrarFotoFiesta();fiestaTimer(mostrarFotoFiesta,6000,true);fiestaTimer(terminarFiesta,SEG_FIESTA_FOTOS*1000);};
-  if(nino)pedir("dibujos",{nino:nino,anio:anio},function(ok,d){if(ok&&d&&d.fotos)for(var i=0;i<d.fotos.length;i++)lista.unshift({id:d.fotos[d.fotos.length-1-i].id,pie:d.fotos[d.fotos.length-1-i].titulo||""});junta();});
+  if(nino)pedir("dibujos",{nino:nino,anio:anio},function(ok,d){if(ok&&d&&d.fotos)for(var i=0;i<d.fotos.length;i++)if(QUITADAS.indexOf(d.fotos[d.fotos.length-1-i].id)<0)lista.unshift({id:d.fotos[d.fotos.length-1-i].id,pie:d.fotos[d.fotos.length-1-i].titulo||""});junta();});
   else junta();
   pedir("fotos_anio",{anio:anio},function(ok,d){if(ok&&d&&d.fotos)for(var i=0;i<d.fotos.length;i++)lista.push({id:d.fotos[i],pie:""});junta();});}
 function mostrarFotoFiesta(){if(!FIESTA.activa||!FIESTA.fotos.length)return;
@@ -1592,6 +1602,9 @@ var AC={
   verfoto:function(){var l=lista(FOTO.k);for(var i=0;i<l.length;i++)if(l[i].id==FOTO.id)return abrirVer(FOTO.k,i);},
   mov:function(n){VER={abierto:true,k:VER.k,i:VER.i+ +n};pintarVer();},
   cerrarver:cerrarVer,
+  quitarver:function(){var f=lista(VER.k)[VER.i];cerrarVer();if(f)quitarFoto(f.id);},
+  quitarcielo:function(){quitarFoto(cieloFoto(VENT));},
+  devolverfotos:function(){QUITADAS=[];trasQuitar();avisar("Fotos de vuelta","ok","",null,2500);},
   tnombre:function(i){NOMBRE=+i;pintar();},
   pon:function(n){nuevoTempo(+n);},
   qui:quitarTempo,
