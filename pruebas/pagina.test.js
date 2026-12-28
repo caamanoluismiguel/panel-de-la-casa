@@ -47,7 +47,7 @@ test('lo que llega de afuera no se vuelve HTML', () => {
   for (const pag of ['tareas', 'mensajes', 'fotos', 'casa', 'aspiradora', 'wifi', 'cielo', 'fechas', 'versiculo', 'ajustes', 'invitados']) todo.push(p.pagina(pag) + p.$('otracab').innerHTML);
   p.hacer('album:d'); todo.push(p.pagina('fotos'), p.pagina('mensaje', 'mm"1'), p.pagina('mensaje', 'ccccccccc'));
   p.hacer('escribir'); p.hacer('para:0'); p.hacer('ver:d0'); p.hacer('go:inicio');
-  ['nav', 'lista', 'cverso', 'cclima', 'cifras', 'cifrasg', 'bmsg', 'escquien', 'escque', 'vertit', 'franjatxt', 'avisotxt', 'pie'].forEach(id => todo.push(p.$(id).innerHTML));
+  ['nav', 'lista', 'cverso', 'cclima', 'cifras', 'cifrasg', 'climag', 'vfoto', 'bmsg', 'escquien', 'escque', 'vertit', 'franjatxt', 'avisotxt', 'pie'].forEach(id => todo.push(p.$(id).innerHTML));
   todo.forEach(h => assert.doesNotMatch(h, /<img/));
 });
 
@@ -59,11 +59,11 @@ test('un cambio que no cambia nada no vuelve a escribir la página', () => {
   assert.equal(veces, 0);
 });
 
-test('el inicio muestra dólar, acción y mañana; lo que no llegó no sale, y nunca sale en 0', () => {
+test('el inicio muestra dólar, acción, próxima fecha y clima; lo que no llegó no sale, y nunca sale en 0', () => {
   const dias = [{ nombre: 'Hoy', max: 19, min: 8 }, { nombre: 'martes', max: 20, min: 9, lluvia: 0 }];
-  const p = panel('2026-12-22T10:00', { datos: { trm: { valor: 3912.4, cambio: -12 }, accion: { simbolo: 'ACME', precio: 9.5, pct: -1.2 }, clima: { temp: 16, desc: 'Sol', dias } } });
-  assert.match(p.$('cifras').innerHTML, /\$3\.912.*Dólar baja \$12.*US\$9,50.*ACME −1,2 %.*20° \/ 9°.*Martes lluvia 0 %/);
-  assert.match(p.$('cifrasg').innerHTML, /Dólar.*ACME/); assert.match(p.g.document.body.className, /concifras/);
+  const p = panel('2026-12-22T10:00', { cuentas: [{ nombre: 'Nochebuena', dias: 3 }], datos: { trm: { valor: 3912.4, cambio: -12 }, accion: { simbolo: 'ACME', precio: 9.5, pct: -1.2 }, clima: { temp: 16, desc: 'Sol', dias } } });
+  assert.match(p.$('cifras').innerHTML, /\$3\.912.*Dólar baja \$12.*US\$9,50.*ACME −1,2 %.*3 días.*Nochebuena/);
+  assert.match(p.$('cifrasg').innerHTML, /Dólar.*ACME.*En 3 días, <b class="a">Nochebuena/); assert.match(p.$('climag').innerHTML, /16°.*Sol.*Martes 20° \/ 9°/); assert.match(p.g.document.body.className, /concifras/);
   const n = panel('2026-12-22T10:00', { datos: { trm: null, accion: { simbolo: 'ACME', precio: null, pct: 0 }, clima: null } });
   assert.equal(n.$('cifras').innerHTML, ''); assert.doesNotMatch(n.g.document.body.className, /concifras/);
 });

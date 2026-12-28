@@ -14,7 +14,7 @@
   E.datos = {
     api: 2, actualizado: new Date(ahora).toISOString(), alias: 'casa+panel@example.com', personas: ['Ana', 'Leo'], ninos: ['Sara', 'Tomás'],
     clima: { temp: 16, desc: 'Parcialmente nublado', dias: [{ nombre: 'hoy', max: 19, min: 8, lluvia: 40, desc: 'Lluvia ligera' }, { nombre: 'martes', max: 20, min: 9, lluvia: 10, desc: 'Sol y nubes' }, { nombre: 'miércoles', max: 18, min: 9, lluvia: 70, desc: 'Lluvia' }] },
-    trm: { valor: 3912.4, cambio: -12 }, accion: { simbolo: 'ACME', nombre: 'Acción', precio: 124.35, pct: 1.2 },
+    trm: { valor: 3912.4, cambio: -12 }, accion: { simbolo: 'NTSK', nombre: 'Netskope', precio: 124.35, pct: 1.2 },
     verso: { cita: 'Lucas 2:10-11', tema: 'Buenas noticias de gran gozo', texto: 'No tengan miedo. Miren que les traigo buenas noticias que serán motivo de mucha alegría para todo el pueblo.' },
     cuentas: [{ nombre: 'Nochebuena', dias: 3 }, { nombre: 'Fin de año', dias: 10 }, { nombre: 'Cumpleaños de Sara', dias: 24 }],
     cielo: { linea: 'Gibosa creciente 93 % · Saturno al suroeste (alto) · Júpiter al este (bajo)', sol: 'Sale a las 6:01 a. m. y se pone a las 5:50 p. m.',
