@@ -147,6 +147,14 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .sinverso #cverso{display:none}.sinverso #cclima{width:100%}
 #cverso .se{font-size:23px;line-height:25px;max-height:50px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 #cclima .gr{font-size:26px;font-weight:600;line-height:30px}
+#cifras,#cifrasg{display:none}
+/* de pie: franja bajo las tareas. Acostada o con foto grande: bajo la fecha, para no quitarles sitio */
+.concifras #cifrasg{display:block}
+.concifras #foto{top:186px}
+.concifras.contempo #foto{top:246px}
+#cifras div{display:table-cell;vertical-align:middle;padding:0 0 0 16px;white-space:nowrap;overflow:hidden;font-size:15px;line-height:19px}
+#cifras b{display:block;font-size:22px;line-height:25px;font-weight:600}
+#cifrasg{font-size:17px;line-height:21px;white-space:nowrap;overflow:hidden}
 .dosl{line-height:20px;max-height:40px;overflow:hidden}
 .cor{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -156,6 +164,9 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .v #hoy{left:14px;top:246px}
 .v #bmsg{left:26px;top:258px}
 .v #pie1{left:14px}
+.v.concifras #cifras{display:table;table-layout:fixed;position:absolute;left:14px;width:505px;bottom:130px;height:66px;margin:0;padding:0}
+.v.concifras #hoy{bottom:208px}
+.v.concifras #cifrasg{display:none}
 
 /* inicio con la foto grande */
 .grande #izq{left:auto;right:14px;width:260px}
@@ -168,8 +179,16 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .grande.contempo #hoy{top:208px}
 .grande.conmsg #hoy{top:210px;padding-top:6px}
 .grande.conmsg.contempo #hoy{top:270px}
+.grande.concifras #cifras{display:none}
+.grande.concifras #cifrasg{display:block;font-size:15px;line-height:20px}
+.grande.concifras #hoy{top:192px;bottom:14px}
+.grande.concifras.contempo #hoy{top:252px}
+.grande.concifras.conmsg #hoy{top:254px}
+.grande.concifras.conmsg.contempo #hoy{top:314px}
 .grande #bmsg{left:auto;right:14px;width:260px;top:148px;height:52px;border-radius:26px;padding:15px 16px 0 50px;font-weight:600}
 .grande.contempo #bmsg{top:208px}
+.grande.concifras #bmsg{top:192px}
+.grande.concifras.contempo #bmsg{top:252px}
 .grande #bmsg svg{top:12px}
 .grande #bmsg .s{display:none}
 .grande #hoy h2,.grande #agregar,.grande #pie1{display:none}
@@ -182,8 +201,9 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .v.grande #vista{width:auto;padding:0 16px}.v.grande #vista svg{margin-right:8px}.v.grande #vista span{display:inline}
 .v.grande #izq{left:18px;right:auto;top:auto;bottom:14px;height:262px;width:196px}
 .v.grande #fecha{white-space:normal;line-height:21px}
-.v.grande #hoy,.v.grande.conmsg #hoy,.v.grande.contempo #hoy{left:226px;right:14px;width:auto;top:auto;bottom:14px;height:262px}
-.v.grande #bmsg,.v.grande.contempo #bmsg{left:14px;right:auto;width:200px;top:auto;bottom:14px}
+.v.grande #hoy,.v.grande.concifras #hoy,.v.grande.conmsg #hoy,.v.grande.contempo #hoy,.v.grande.concifras.conmsg #hoy,.v.grande.concifras.contempo #hoy,.v.grande.concifras.conmsg.contempo #hoy{left:226px;right:14px;width:auto;top:auto;bottom:14px;height:262px}
+.v.grande.concifras.conmsg.contempo #cifrasg{display:none}
+.v.grande #bmsg,.v.grande.contempo #bmsg,.v.grande.concifras.contempo #bmsg{left:14px;right:auto;width:200px;top:auto;bottom:14px}
 
 /* ---------- PIN para salir del panel */
 #pinizq{float:left;width:44%}#pintec{float:right;width:324px}
@@ -339,13 +359,14 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 <div id="pags">
   <div id="inicio" class="pag">
-    <div id="izq"><div id="hora" class="a">--:--</div><div id="fecha"></div><div id="climag"></div><button id="btempo" class="b ab" data-a="go:tiempo"></button></div>
+    <div id="izq"><div id="hora" class="a">--:--</div><div id="fecha"></div><div id="climag"></div><div id="cifrasg"></div><button id="btempo" class="b ab" data-a="go:tiempo"></button></div>
     <div id="foto"><div class="fo" data-a="verfoto"><div class="im" id="img"></div>
       <div id="sinfotos">Las fotos que mandes a <b id="correo1"></b> aparecen aquí.</div><div class="pie" id="pie"></div></div>
       <button class="b" id="vista" data-a="vista"></button></div>
     <div id="hoy" class="c"><div><button id="agregar" class="b ab" data-a="go:nueva">Agregar</button><h2>Hoy</h2></div>
       <div id="lista"></div><div id="agregar2" class="a" data-a="go:nueva">Agregar</div><div id="mas" class="a" data-a="go:tareas"></div></div>
     <div id="bmsg" data-a="leernuevo"></div>
+    <div id="cifras" class="c" data-a="go:fechas"></div>
     <div id="pie1"><div id="cverso" class="c" data-a="go:versiculo"></div><div id="cclima" class="c" data-a="go:fechas"></div></div>
   </div>
 
@@ -561,6 +582,7 @@ function clases(){
   if(TEMPOS.length)c+=" contempo";
   if(PAG=="inicio"&&nuevos().length)c+=" conmsg";
   if(!D||!D.verso)c+=" sinverso";
+  if(cifras().length)c+=" concifras";
   c=limpio(c);
   if(document.body.className!=c)document.body.className=c;}
 /* no se confía en el giro que avisa Android: se mira la medida, también cada segundo */
@@ -635,13 +657,21 @@ function pintarInicio(){
   poner("bmsg",h);$("bmsg").className=g?"ab":"su";
   if(D&&D.verso){var vs=D.verso;poner("cverso",'<div class="se">'+esc(vs.texto?"“"+vs.texto+"”":vs.tema)+'</div><div class="s a g cor">'+esc(vs.cita)+"</div>");}
   poner("climag",c?"<b>"+esc(c.temp)+"°</b> "+esc(c.desc):"");
-  var q=D&&D.cuentas&&D.cuentas[0];
+  var z=cifras(),q=D&&D.cuentas&&D.cuentas[0];h="";n="";
+  for(i=0;i<z.length;i++){h+="<div><b>"+esc(z[i].v)+'</b><span class="m">'+esc(z[i].n+(z[i].d?" "+z[i].d:""))+"</span></div>";if(z[i].g)n+='<div class="cor">'+esc(z[i].n)+" <b>"+esc(z[i].v)+'</b> <span class="m">'+esc(z[i].d)+"</span></div>";}
+  poner("cifras",h);poner("cifrasg",n);
   poner("cclima",(c?'<div class="cor"><span class="gr">'+esc(c.temp)+'°</span> <span class="m s">'+esc(c.desc)+"</span></div>":"")+
     (q?'<div class="s dosl"><b class="a">'+esc(q.nombre)+"</b> "+cuanto(q.dias)+"</div>":"")+(!c&&!q?'<div class="m">Fechas y clima</div>':""));
   var hay=lista("f").length>0||lista("d").length>0;
   poner("correo1",esc(D&&D.alias||"el correo del panel"));
   mostrar("sinfotos",!hay);mostrar("pie",!!FOTO.pie&&hay);
   if(hay&&!FOTO.url)siguienteFoto();}
+/* dólar, acción y clima de mañana: lo que se mira de un vistazo. Lo que no llegó no aparece, nunca sale en 0 */
+function cifras(){var l=[],x=D&&D.trm,a;
+  if(x&&x.valor){a=x.cambio;l.push({n:"Dólar",v:"$"+miles(x.valor,0),d:a>0?"sube $"+miles(a,0):a<0?"baja $"+miles(a,0):"igual",g:1});}
+  x=D&&D.accion;if(x&&x.precio)l.push({n:x.simbolo||x.nombre,v:"US$"+miles(x.precio,2),d:(x.pct>=0?"+":"−")+miles(x.pct,1)+" %",g:1});
+  x=D&&D.clima&&D.clima.dias;x=x&&x[1];if(x)l.push({n:mayus(String(x.nombre)),v:x.max+"° / "+x.min+"°",d:x.lluvia!=null?"lluvia "+x.lluvia+" %":""});
+  return l;}
 function sinDatos(){return CONEX.fallas?"Todavía no hay datos. Revisa el Wi-Fi de la tablet; el panel sigue intentando solo.":"Conectando…";}
 function cuanto(n){return n==0?"hoy":n==1?"mañana":"en "+n+" días";}
 
