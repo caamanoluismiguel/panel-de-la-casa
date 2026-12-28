@@ -43,12 +43,12 @@ graph LR
   G --> D[Drive: fotos]
   G --> H[Hoja: versículos]
   G --> X[Clima Open-Meteo, TRM, bolsa]
-  T -. opcional .-> A[Ayudante en un computador<br/>server.py: instalar, Wi-Fi, respaldo]
+  T -. opcional .-> A[Ayudante en un computador<br/>server.py: instalar]
 ```
 
 - **No necesita un servidor propio.** Todo vive en un script de Google Apps Script en tu cuenta, gratis: lee el correo cada 5 minutos, guarda tareas y mensajes, y la tablet lo consulta con una clave secreta.
 - **La app** es un WebView a pantalla completa con la interfaz en `android/assets/panel.html` (HTML, CSS y JavaScript ES5, porque el navegador de Android 4.0 es viejo). Se construye sin Gradle.
-- **El ayudante** (`server.py`) es opcional: sirve la app para instalarla, muestra qué hay en el Wi‑Fi y hace de respaldo si la tablet no logra conectarse a Google. Si el computador está apagado, el panel sigue funcionando.
+- **El ayudante** (`server.py`) es opcional: sirve la app para instalarla. La tablet nunca le manda su clave: solo habla con Google, cifrado. Si el computador está apagado, el panel sigue funcionando.
 
 ## Lo que necesitas
 
@@ -311,7 +311,7 @@ En [`soporte/`](soporte/) está un soporte imprimible en 3D que se atornilla a l
 
 ## Limitaciones conocidas
 
-- Android 4.0 solo habla TLS 1.0; la app trae **Conscrypt** para hablar TLS 1.2 con Google. Si en tu tablet no carga, la app usa el ayudante como respaldo (`/api`).
+- Android 4.0 solo habla TLS 1.0; la app trae **Conscrypt** para hablar TLS 1.2 con Google. Si en tu tablet no carga, el panel no puede consultar a Google y lo dice en la pantalla.
 - Una batería de más de 10 años siempre al 100 % se puede hinchar: revisa de vez en cuando que la tablet no se abombe ni se caliente, y déjala con aire detrás.
 - El dólar (TRM) es la tasa oficial de Colombia.
 

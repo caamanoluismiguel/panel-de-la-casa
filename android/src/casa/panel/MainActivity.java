@@ -475,7 +475,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Primero Google directo; si falla, el Mac de la casa. */
+    /** Solo a Google y cifrado: la clave de la tablet nunca sale por http ni a otro equipo de la casa. */
     private String consultar(String accion, String params) throws Exception {
         StringBuilder q = new StringBuilder("a=").append(URLEncoder.encode(accion, "UTF-8"))
                 .append("&k=").append(URLEncoder.encode(BuildConfig.CLAVE, "UTF-8"));
@@ -486,29 +486,12 @@ public class MainActivity extends Activity {
             q.append('&').append(URLEncoder.encode(k, "UTF-8")).append('=')
              .append(URLEncoder.encode(p.optString(k), "UTF-8"));
         }
-        String primero = "";
-        if (tls != null) {
-            try {
-                return get(BuildConfig.URL_SCRIPT + "?" + q);
-            } catch (Exception e) {
-                primero = "google: " + e.getMessage();
-                // un aviso al reloj no lleva id: si pudo haber salido, mandarlo por el otro camino lo repetiría
-                if ("toque".equals(accion) && !sinSalir(e)) throw new Exception(primero);
-            }
-        } else {
-            primero = "tls: " + errorTls;
-        }
+        if (tls == null) throw new Exception("tls: " + errorTls);
         try {
-            return get(BuildConfig.URL_MAC + "api?" + q);
+            return get(BuildConfig.URL_SCRIPT + "?" + q);
         } catch (Exception e) {
-            throw new Exception(primero + " / mac: " + e.getMessage());
+            throw new Exception("google: " + e.getMessage());
         }
-    }
-
-    /** ¿La falla fue antes de que el servicio recibiera algo? */
-    private static boolean sinSalir(Exception e) {
-        return e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
-                || e instanceof java.net.NoRouteToHostException || e instanceof javax.net.ssl.SSLHandshakeException;
     }
 
     private String get(String direccion) throws Exception {

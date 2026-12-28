@@ -255,9 +255,11 @@ test('contar los mensajes nuevos cada segundo no arma la hora de cada uno', () =
   p.pasa(5); assert.equal(p.js('window.__n'), 0); assert.equal(p.js('nuevos().length'), 1); assert.notEqual(p.js('entrantes()[0].hora'), '');
 });
 
-test('un aviso sin id no se manda por los dos caminos, y las miniaturas se guardan enteras (MainActivity.java)', () => {
+test('la clave de la tablet solo va a Google, y las miniaturas se guardan enteras (MainActivity.java)', () => {
   const j = fs.readFileSync(path.join(__dirname, '../android/src/casa/panel/MainActivity.java'), 'utf8');
-  assert.match(j, /"toque"\.equals\(accion\) && !sinSalir\(e\)/); assert.match(j, /parte\.renameTo\(f\)/);
+  const c = j.slice(j.indexOf('private String consultar('), j.indexOf('private String get('));
+  assert.match(c, /BuildConfig\.CLAVE/); assert.match(c, /get\(BuildConfig\.URL_SCRIPT/); assert.equal(j.split('BuildConfig.CLAVE').length, 2); assert.doesNotMatch(j, /URL_MAC/);
+  assert.match(j, /parte\.renameTo\(f\)/);
 });
 
 // ---------------------------------------------------------------- versión
