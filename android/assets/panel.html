@@ -283,12 +283,12 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #franjabot{position:absolute;right:2px;top:2px;height:52px;white-space:nowrap}
 #franjabot .b{color:#16161A;background:#fff;padding:0 18px}
 #franjabot .x52{color:#fff}
-#aviso{display:none;position:absolute;left:110px;right:14px;bottom:12px;height:64px;border-radius:18px;background:#0B6B4B;color:#fff;z-index:9;
+#aviso{display:none;position:absolute;left:110px;right:14px;bottom:12px;min-height:64px;border-radius:18px;background:#0B6B4B;color:#fff;z-index:9;
   font-size:19px;line-height:22px;font-weight:500}
 .v #aviso{left:14px;bottom:94px}
 #aviso.no{background:#A31919}#aviso.es{background:#7A4300}#aviso.va{background:#16161A}#aviso.me{background:#0A4FBA}
 #avisotxt{display:table;width:100%;height:64px}
-#avisotxt span{padding:0 8px 0 18px}
+#avisotxt span{padding:7px 8px 7px 18px}
 #avisotxt .bts{width:1px;white-space:nowrap;padding:0 6px 0 0}
 #avisotxt .b{color:#16161A;font-weight:700;padding:0 16px;margin-left:6px;border-radius:20px}
 
@@ -348,8 +348,9 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* temporizador sonando */
 /* respuesta del asistente: tapa la parte de abajo un rato, también sobre el protector. El amarillo miel es solo suyo: ningún momento
    del día lo usa (azul, naranja, morado, coral), así se sabe de lejos quién habla. De noche baja un poco para no encandilar */
-#laz{display:none;position:absolute;left:14px;right:14px;bottom:14px;min-height:150px;border-radius:26px;padding:18px 24px 22px;z-index:30;
+#laz{display:none;position:absolute;left:110px;right:14px;bottom:14px;min-height:150px;border-radius:26px;padding:18px 24px 22px;z-index:36;
   background:#FFC83D;color:#16161A;-webkit-box-shadow:0 0 0 3px #16161A;box-shadow:0 0 0 3px #16161A}
+.conaviso #laz{bottom:88px}.v #laz{left:14px;bottom:98px}.v.conaviso #laz{bottom:170px}   /* ni el menú ni un Deshacer quedan debajo */
 #laz .q,#laz .d{color:#3D2E00}
 #laz .q{margin:0;padding:0;font-size:17px;line-height:22px;font-weight:700}
 #laz .d{font-size:19px;line-height:25px;margin-top:4px}
@@ -521,8 +522,9 @@ try{LUZ.confiable=localStorage.getItem("luzConfiable")=="1";LUZ.duda=+localStora
 LUZ.sensor=LUZ.hay&&LUZ.confiable;
 /* la mano que toca tapa el sensor y la cámara: a oscuras solo cuando dura, y nunca con alguien usando el panel */
 function parecePenumbra(si){if(CAM.oscuro)return;if(!si)CAM.desde=0;else if(!CAM.desde)CAM.desde=+new Date();}
+/* si ya estaba oscuro cuando tocaron, están leyendo así: no se les cierra la página al minuto */
 function revisarPenumbra(){var ahora=+new Date();
-  if(CAM.desde&&ahora-CAM.desde>=6000&&ahora-ultimoDedo>=20000&&!ocupada())cuartoOscuro(true);
+  if(CAM.desde&&ahora-CAM.desde>=6000&&ahora-ultimoDedo>=(hojaAbierta()&&CAM.desde<ultimoDedo?300000:20000)&&!ocupada())cuartoOscuro(true);
   if(LUZ.cambio&&ahora-LUZ.cambio>=3000&&ahora-ultimoDedo>=3000){LUZ.cambio=0;if(!enMarco&&!SONANDO&&!FIESTA.activa)brillo(-1);}}
 function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;CAM.desde=0;
   if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
@@ -575,26 +577,37 @@ window.camara=function(tipo,v){
 
 /* ---------- Lázaro, el asistente que oye en otro celular. Aquí solo se muestra lo que él avisa (Lazaro.java):
    {estado: espera|oye|piensa|bien|mal, dicho, resp, hace: ms desde que cambió, suena: [temporizadores que suenan allá]} */
-var LAZ={con:null,o:null,t:0,cerrada:0,cual:""};
-window.lazaro=function(txt,cuando){var o=null;
+var LAZ={con:null,o:null,t:0,cerrada:0,cual:"",vista:"",desde:0,alumbra:false,tempos:[],visto:0};
+window.lazaro=function(txt,cuando){var o=null,ahora=+new Date(),i,l;cuando=cuando||ahora;
   if(txt)try{o=JSON.parse(txt);}catch(e){return;}
-  LAZ.con=!!o;LAZ.o=o;LAZ.t=o?(cuando||+new Date())-Math.max(0,+o.hace||0):0;
-  if(o&&o.estado!="espera")ultimoToque=+new Date();        /* le están hablando: hay alguien */
-  pintarLaz();if(PAG=="ajustes")pintar();};
+  LAZ.con=!!o;LAZ.o=o;
+  /* si alguien estaba escribiendo, la respuesta esperó: cuenta desde que se puede ver */
+  LAZ.t=o?(/^(bien|mal)$/.test(o.estado)&&ahora-cuando<120000?ahora:cuando)-Math.max(0,+o.hace||0):0;
+  if(o){LAZ.visto=cuando;l=o.tempos||[];LAZ.tempos=[];for(i=0;i<l.length;i++)LAZ.tempos.push({id:"L"+i,n:String(l[i].n||"Temporizador"),fin:cuando+(+l[i].q||0),s:+l[i].s||0});
+    if(!(o.suena||[]).length&&!(o.listos||[]).length)LAZ.vista="";}
+  if(o&&o.estado!="espera"&&ahora-LAZ.t<lazDura(o))ultimoToque=ahora;        /* le están hablando: hay alguien */
+  pintarLaz();clases();renderTempos();if(PAG=="ajustes"||PAG=="tiempo"||PAG=="casa")pintar();};
 function lazDura(o){var n=String(o.resp||"").length+String(o.dicho||"").length;
   return o.estado=="oye"||o.estado=="piensa"?30000:o.estado=="espera"?0:Math.min(30000,Math.max(10000,4000+n*90));}
 /** ¿Es la que ya cerraron? Al reconectarse él la manda otra vez, con la hora corrida unos milisegundos. */
 function lazCerrada(){return LAZ.cual==lazCual()&&Math.abs(LAZ.t-LAZ.cerrada)<3000;}
-function lazCual(){var o=LAZ.o;return o?[o.estado,o.dicho,o.resp,o.suena].join("|"):"";}
-function pintarLaz(){var o=LAZ.o,h="",c="",s=o&&o.suena||[],r;
-  if(o&&!lazCerrada()){
-    if(s.length){c="oye";h='<div class="q">Suena en Lázaro</div><div class="r">Se acabó el tiempo: '+esc(y(s))+"</div>";}
-    else if(+new Date()-LAZ.t<lazDura(o)){c=o.estado;r=String(o.resp||"");
-      h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q">Lázaro</div><div class="r">Pensando…</div>':
-        '<div class="q">'+(c=="mal"?"Lázaro no pudo":o.ia?"Lázaro, con su IA. Puede equivocarse":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
-  if(h){if($("laz").className!=c)$("laz").className=c;poner("laz",h);}
-  mostrar("laz",!!h);}
-function cerrarLaz(){LAZ.cerrada=LAZ.t;LAZ.cual=lazCual();pintarLaz();}
+function lazCual(){var o=LAZ.o;return o?[o.estado,o.dicho,o.resp].join("|"):"";}
+/** Los que terminaron allá hace menos de media hora y nadie ha cerrado. */
+function lazListos(){var l=LAZ.o&&LAZ.o.listos||[],r=[],i;for(i=0;i<l.length;i++)if((+l[i].h||0)+(new Date()-LAZ.visto)<1800000)r.push(String(l[i].n));return r;}
+function pintarLaz(){var o=LAZ.o,h="",c="",s=o&&o.suena||[],l=o?lazListos():[],r,alumbra=false;
+  if(o&&o.estado!="espera"&&!lazCerrada()&&+new Date()-LAZ.t<lazDura(o)){c=o.estado;r=String(o.resp||"");alumbra=true;
+    h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q">Lázaro</div><div class="r">Pensando…</div>':
+      '<div class="q">'+(c=="mal"?"Lázaro no pudo":o.ia?"Lázaro, con su IA. Puede equivocarse":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}
+  else if(s.length&&LAZ.vista!=s.join("|")){c="oye";alumbra=true;h='<div class="q">Suena en Lázaro</div><div class="r">Se acabó el tiempo: '+esc(y(s))+"</div>";}
+  else if(!s.length&&l.length&&LAZ.vista!=l.join("|")){c="bien";h='<div class="q">Temporizador de Lázaro</div><div class="r">Ya terminó: '+esc(y(l))+'</div><div class="d">Toca aquí para cerrar</div>';}
+  if(h){if($("laz").className!=c)$("laz").className=c;if(poner("laz",h)||$("laz").style.display!="block")LAZ.desde=+new Date();}
+  mostrar("laz",!!h);
+  if(alumbra!=LAZ.alumbra){LAZ.alumbra=alumbra;brilloMarco();}}
+function cerrarLaz(){var o=LAZ.o;LAZ.cerrada=LAZ.t;LAZ.cual=lazCual();if(o)LAZ.vista=(o.suena&&o.suena.length?o.suena:lazListos()).join("|");recienCerrado();pintarLaz();}
+/* un toque que ya venía para lo de abajo no la cierra apenas sale */
+function tocarLaz(){var d=new Date()-LAZ.desde;if(d<0||d>=600)cerrarLaz();}
+/* el reloj de noche casi no alumbra: mientras hay una respuesta, sube lo justo para leerla */
+function brilloMarco(){if(enMarco&&!SONANDO&&!FIESTA.activa)brillo($("marco").className!="reloj"?0.4:LAZ.alumbra?0.35:0.05);}
 
 /* ---------- navegación. Botón atrás de la tablet: cierra lo que esté abierto */
 var PADRE={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio",tiempo:"casa",aspiradora:"casa",wifi:"casa",invitados:"casa",cielo:"casa",fechas:"casa",ajustes:"casa",candado:"ajustes"};
@@ -608,6 +621,7 @@ function ocupada(){return hojaAbierta()&&new Date()-ultimoToque<(esFormulario()?
 function avisarEscribiendo(si){if(window.Panel&&Panel.escribiendo)Panel.escribiendo(si);}
 function terminarDeEscribir(){for(var i=0;i<CAMPOS.length;i++)$(CAMPOS[i]).blur();avisarEscribiendo(false);}
 var cambioPag=0;
+function recienCerrado(){cambioPag=+new Date();}   /* el segundo toque de un doble toque no cae en lo que estaba debajo */
 function ir(p,arg){
   if(esFormulario())terminarDeEscribir();
   if(VER.abierto)cerrarVer();
@@ -639,7 +653,7 @@ function clases(){
   if(PAG=="inicio"&&grande())c+=" grande";
   if(FRANJA)c+=" confranja";
   if(AV.visto)c+=" conaviso";
-  if(TEMPOS.length)c+=" contempo";
+  if(todosTempos().length)c+=" contempo";
   if(PAG=="inicio"&&nuevos().length)c+=" conmsg";
   if(!D||!D.verso)c+=" sinverso";
   if(cifras().length)c+=" concifras";
@@ -985,7 +999,8 @@ function textoEspera(e){return e.nino?(ESC.re||e.re?"Ya respondiste. Puedes volv
 var FRASES={papa:["Ya vamos","¿Ya vienes?","Llámame","Sí, dale","Ahora no","Te quiero mucho","Pensando en ti","Te mando un abrazo","Acuérdate de lo que hablamos"],
   nino:["¿Cuándo llegas?","Ya terminé la tarea","Tengo hambre","¿Puedo ver televisión?","¿Puedo salir a jugar?","Te quiero mucho"]};
 function frases(){return esNino(ESC.de)?FRASES.nino:FRASES.papa;}
-function abrirEscribir(o){ESC={re:null,para:[],de:"",igual:false};$("toquetxt").value="";
+function abrirEscribir(o){if(o||ESC.re)$("toquetxt").value="";   /* un mensaje a medio escribir sigue ahí */
+  ESC={re:null,para:[],de:"",igual:false};
   if(o)for(var k in o)ESC[k]=o[k];
   ir("escribir");}
 function responder(m,quienes){abrirEscribir({re:{id:m.id,quienes:quienes},para:[m.de],de:quienes.length==1?quienes[0]:""});}
@@ -1168,7 +1183,7 @@ PAGINAS.fotos=function(){
   return {t:"Fotos",der:boton("album:d","Dibujos",(ALBUM=="d"?"ab ":"")+"de")+boton("album:f","Familia",(ALBUM=="f"?"ab ":"")+"de"),c:h,luego:function(){
     var a=ALBUM;for(var j=0;j<faltan.length;j++)(function(x){conFoto(x[1],function(url){if(PAG=="fotos"&&ALBUM==a&&$("mini"+x[0]))$("mini"+x[0]).style.backgroundImage="url("+url+")";},true);})(faltan[j]);}};};
 function abrirVer(k,i){if(!lista(k).length)return;VER={abierto:true,k:k,i:i};mostrar("ver",true);pintarVer();}
-function cerrarVer(){VER.abierto=false;mostrar("ver",false);$("verimg").style.backgroundImage="";ultimoToque=+new Date();}
+function cerrarVer(){recienCerrado();VER.abierto=false;mostrar("ver",false);$("verimg").style.backgroundImage="";ultimoToque=+new Date();}
 function pintarVer(){var l=lista(VER.k);if(!l.length)return cerrarVer();VER.i=(VER.i%l.length+l.length)%l.length;var f=l[VER.i],v=VER;
   poner("vertit",'<div class="cor">'+(VER.k=="d"?'<span class="se" style="font-size:23px;font-weight:400">'+esc(f.titulo||"Sin título")+"</span>":esc(f.titulo||"Foto"))+'</div><div class="s cor" style="font-weight:400">'+
     (VER.k=="d"?esc(f.nino)+" · "+esc(mesAnio(f.fecha))+" · ":"")+(VER.i+1)+" de "+l.length+"</div>");
@@ -1178,7 +1193,7 @@ function pintarVer(){var l=lista(VER.k);if(!l.length)return cerrarVer();VER.i=(V
 /* ¡Nueva obra!: una vez por dibujo, ~2 minutos; nunca con el reloj de noche, una alarma o alguien usando el panel */
 var SEG_OBRA=120,OBRA={id:"",t:null,pide:"",pideT:0},OBRAS_VISTAS=leerLocal("obras",[]);
 function obraVista(id){return OBRAS_VISTAS.indexOf(id)>=0;}
-function obraOcupado(){return !!(FIESTA.activa||SONANDO||modoReloj()||ocupada());}
+function obraOcupado(){return !!($("laz").style.display=="block"||FIESTA.activa||SONANDO||modoReloj()||ocupada());}
 function revisarObra(){
   var n=D&&D.dibujos&&D.dibujos.nuevo,ahora=+new Date();
   if(!n||!n.id||OBRA.id||QUITADAS.indexOf(n.id)>=0||obraVista(n.id)||obraOcupado())return;
@@ -1199,11 +1214,11 @@ function mostrarObra(n,url){
 /* el marco se ajusta a la forma del dibujo */
 function medirObra(){var W=(window.innerWidth||853)-48,H=(window.innerHeight||533)-72-92,k=Math.min((W-20)/OBRA.w,(H-20)/OBRA.h),w=Math.floor(OBRA.w*k)+20,h=Math.floor(OBRA.h*k)+20,s=$("obraimg").style;
   s.width=w+"px";s.height=h+"px";s.left=Math.floor((W+48-w)/2)+"px";s.top=Math.floor(72+(H-h)/2)+"px";s.backgroundImage="url("+OBRA.url+")";}
-function cerrarObra(){clearTimeout(OBRA.t);OBRA.t=null;OBRA.id="";mostrar("obra",false);$("obraimg").style.backgroundImage="";ultimoToque=+new Date();}
+function cerrarObra(){recienCerrado();clearTimeout(OBRA.t);OBRA.t=null;OBRA.id="";mostrar("obra",false);$("obraimg").style.backgroundImage="";ultimoToque=+new Date();}
 
 /* ---------- casa */
 PAGINAS.casa=function(){
-  var n=TEMPOS.length,c=cieloProximo(),q=D&&D.cuentas&&D.cuentas[0],w=DISP&&DISP.wifi||{},en=DISP&&DISP.enCasa||[];
+  var n=todosTempos().length,c=cieloProximo(),q=D&&D.cuentas&&D.cuentas[0],w=DISP&&DISP.wifi||{},en=DISP&&DISP.enCasa||[];
   var ti=function(p,i,t,s,par){return '<div class="ti'+(par?" par":"")+'" data-a="go:'+p+'"><span class="a">'+ic(i)+'</span><div class="ab2"><div class="cor">'+t+'</div><small class="cor">'+esc(s)+"</small></div></div>";};
   var g=function(t,a,b,pri){return '<div class="gc'+(pri?" pri":"")+'"><div class="gt a">'+t+"</div>"+a+b+"</div>";};
   return {t:"Casa",der:boton("go:ajustes",ic("aj")+"Ajustes","de"),c:'<div class="gru">'+
@@ -1314,14 +1329,16 @@ function dibujarQR(w){var cv=$("qr");if(!cv||!cv.getContext||!window.qrcode)retu
   for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))x.fillRect((c+4)*m,(r+4)*m,m,m);}
 
 /* ---------- temporizadores: corren en la tablet, sin internet */
-var TEMPOS=leerLocal("tempos",[]),SONANDO=null,NOMBRES=["Arroz","Horno","Lavadora","Descanso"],MINUTOS=[1,3,5,10,15,20,30],NOMBRE=0;
+var TEMPOS=leerLocal("tempos",[]),SONANDO=null,NOMBRES=["Arroz","Horno","Lavadora","Descanso"],MINUTOS=[1,3,5,10,15,20,30],NOMBRE=0,LIBRE=Math.max(1,Math.min(180,+leerLocal("tempoLibre",25)||25));
 function guardarTempos(){guardarLocal("tempos",TEMPOS);}
 function mmss(ms){var s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+dos(s%60);}
 function nombreTempo(t){return t.n||t.min+" min";}
-function primerTempo(){var p=null;for(var i=0;i<TEMPOS.length;i++)if(!p||TEMPOS[i].fin<p.fin)p=TEMPOS[i];return p;}
+/* los de aquí y los que lleva Lázaro: esos suenan en su parlante y solo se le quitan a él */
+function todosTempos(){return TEMPOS.concat(LAZ.tempos);}
+function primerTempo(){var p=null,l=todosTempos();for(var i=0;i<l.length;i++)if(!p||l[i].fin<p.fin)p=l[i];return p;}
 function nuevoTempo(min){
   if(TEMPOS.length>=3){avisar("Ya hay tres temporizadores. Quita uno primero","es");return;}
-  var ahora=+new Date();TEMPOS.push({min:min,fin:ahora+min*60000,id:ahora,n:NOMBRES[NOMBRE]});guardarTempos();pintar();renderTempos();
+  var ahora=+new Date();TEMPOS.push({min:min,fin:ahora+min*60000,id:ahora*10+TEMPOS.length,n:NOMBRES[NOMBRE]});guardarTempos();pintar();renderTempos();
   avisar(NOMBRES[NOMBRE]+": suena en "+min+(min==1?" minuto":" minutos"));}
 function quitarTempo(id){for(var i=0;i<TEMPOS.length;i++)if(String(TEMPOS[i].id)==id)(function(t){TEMPOS.splice(i,1);guardarTempos();pintar();
   avisar("Temporizador quitado","ok","Deshacer",function(){if(t.fin>+new Date()&&TEMPOS.length<3){TEMPOS.push(t);guardarTempos();pintar();renderTempos();}else avisar("Ya no se puede: ese tiempo ya pasó","es");});})(TEMPOS[i]);}
@@ -1329,17 +1346,21 @@ function quitarTempo(id){for(var i=0;i<TEMPOS.length;i++)if(String(TEMPOS[i].id)
 function renderTempos(){var ahora=+new Date(),p=primerTempo(),t=p?esc(nombreTempo(p))+" "+mmss(p.fin-ahora):"";
   if(PAG=="inicio"&&p)poner("btempo",ic("re")+t);
   if(enMarco){poner("marcotempo",t);mostrar("marcotempo",!!p);}
-  if(PAG=="tiempo")for(var i=0;i<TEMPOS.length;i++){var e=$("tq"+TEMPOS[i].id);if(e)e.innerHTML=mmss(TEMPOS[i].fin-ahora);}}
+  if(PAG=="tiempo")for(var i=0,l=todosTempos();i<l.length;i++){var e=$("tq"+l[i].id);if(e)e.innerHTML=mmss(l[i].fin-ahora);}}
 PAGINAS.tiempo=function(){
   var h='<div class="dos"><div class="c"><div class="ro">Nombre</div><div class="chs">',i,t;
   for(i=0;i<NOMBRES.length;i++)h+=boton("tnombre:"+i,NOMBRES[i],NOMBRE==i?"ab":"");
   h+='</div><div class="ro">Minutos</div><div class="chs">';
   for(i=0;i<MINUTOS.length;i++)h+=boton("pon:"+MINUTOS[i],MINUTOS[i]);
-  h+='</div></div></div><div class="dos"><div class="c"><b>Andando</b>';
+  h+='</div></div></div><div class="dos"><div class="c"><div class="ro">Otro tiempo</div><div class="chs">'+boton("libre:-5","−5")+boton("libre:-1","−1")+boton("libre:1","+1")+boton("libre:5","+5")+boton("ponlibre","Empezar "+LIBRE+" min","ab");
+  h+='</div></div><div class="c"><b>Andando</b>';
   for(i=0;i<TEMPOS.length;i++){t=TEMPOS[i];h+='<div class="li'+(i?"":" pri")+'"><div class="ce">'+esc(nombreTempo(t))+"<small>de "+t.min+(t.min==1?" minuto":" minutos")+'</small></div><div class="cd"><b class="a" style="font-size:26px;margin-right:12px" id="tq'+t.id+'"></b>'+boton("qui:"+t.id,"Quitar")+"</div></div>";}
-  if(!TEMPOS.length)h+='<p class="m" style="margin:8px 0">Toca los minutos para empezar uno. Puedes tener hasta tres.</p>';
+  for(i=0;i<LAZ.tempos.length;i++){t=LAZ.tempos[i];h+='<div class="li'+(i||TEMPOS.length?"":" pri")+'"><div class="ce">'+esc(t.n)+'<small>En Lázaro. Para quitarlo, díselo a él</small></div><div class="cd"><b class="a" style="font-size:26px;margin-right:12px" id="tq'+t.id+'"></b></div></div>';}
+  if(!todosTempos().length)h+='<p class="m" style="margin:8px 0">Toca los minutos para empezar uno. Puedes tener hasta tres.</p>';
   return {t:"Temporizador",c:h+"</div></div>",luego:renderTempos};};
-function revisarTempos(){var ahora=+new Date(),quedan=[],fin=null;
+function revisarTempos(){var ahora=+new Date(),quedan=[],fin=null,suyos=LAZ.tempos,k;
+  for(LAZ.tempos=[],k=0;k<suyos.length;k++)if(suyos[k].fin>ahora)LAZ.tempos.push(suyos[k]);   /* ese lo hace sonar él */
+  if(suyos.length!=LAZ.tempos.length)pintar();
   for(var i=0;i<TEMPOS.length;i++)if(TEMPOS[i].fin<=ahora&&!fin)fin=TEMPOS[i];else quedan.push(TEMPOS[i]);
   if(fin&&!SONANDO){TEMPOS=quedan;guardarTempos();sonarTempo(fin);}   /* si dos acaban juntos, el otro suena al apagar este */
   if(SONANDO){var t1=$("sonandotit");t1.style.opacity=t1.style.opacity=="0.25"?"1":"0.25";
@@ -1350,7 +1371,7 @@ function sonarTempo(t){if(OBRA.id)cerrarObra();if(enMarco)salirMarco();brilloPue
   if(esFormulario())terminarDeEscribir();
   SONANDO={hasta:+new Date()+5*60000};poner("sonandotit",esc(t.n||"¡Listo!"));poner("sonandotxt","Ya pasó el tiempo: "+t.min+(t.min==1?" minuto":" minutos"));
   mostrar("sonando",true);pintar();if(window.Panel&&Panel.alarma)Panel.alarma(true);}
-function apagarTempo(){SONANDO=null;mostrar("sonando",false);if(window.Panel&&Panel.alarma)Panel.alarma(false);ultimoToque=+new Date();
+function apagarTempo(){recienCerrado();SONANDO=null;mostrar("sonando",false);if(window.Panel&&Panel.alarma)Panel.alarma(false);ultimoToque=+new Date();
   if(FIESTA.activa)brilloFiesta();}
 
 /* ---------- aspiradora: la tablet le habla directo por el wifi.
@@ -1467,7 +1488,7 @@ PAGINAS.ajustes=function(){
     fila("Luz del cuarto",(LUZ.sensor?"Con el sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando la primera lectura"):"Con la cámara"+(LUZ.hay?". El sensor marca "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"nada todavía")+" y se usa cuando vea luz":""))+(CAM.oscuro?". Está oscuro":""))+
     fila("Cámara",(CAM.ok===false?"No disponible":CAM.activa?"Prendida":"Apagada")+". Solo mide luz y movimiento; no guarda imágenes")+
     (QUITADAS.length?fila("Fotos quitadas",(QUITADAS.length==1?"1 foto escondida":QUITADAS.length+" fotos escondidas")+" en esta tablet",boton("devolverfotos","Devolver todas")):"")+
-    (window.Panel&&Panel.hayLazaro&&Panel.hayLazaro()?fila("Lázaro",LAZ.con?"Conectado. Sus respuestas salen aquí":LAZ.con===null?"Buscándolo en el Wi-Fi de la casa":"No contesta. Revisa que su celular esté prendido y con la app abierta"):"")+
+    (window.Panel&&Panel.hayLazaro&&Panel.hayLazaro()?fila("Lázaro",LAZ.con?LAZ.o&&LAZ.o.sordo?"Conectado, pero no está oyendo su nombre. Mira en su celular el micrófono y que la app esté abierta":"Conectado. Sus respuestas salen aquí":LAZ.con===null?"Buscándolo en el Wi-Fi de la casa":"No contesta. Revisa que su celular esté prendido y con la app abierta"):"")+
     fila("Noche","De 9 p. m. a 6 a. m., sin sonidos de mensajes")+
     fila("Sonido","Revisa que se oiga desde la cocina",boton("sonido","Probar"))+"</div>"};};
 
@@ -1476,7 +1497,7 @@ PAGINAS.ajustes=function(){
 var CAN=null,PIN=pinNuevo();
 function leeLocal(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function verCandado(){CAN=null;if(window.Panel&&Panel.candado)try{CAN=JSON.parse(Panel.candado());}catch(e){}}
-function pinNuevo(){if(window.Panel&&Panel.candado)verCandado();return {paso:CAN&&CAN.hay?"entrar":"crear",d:"",primero:"",actual:"",nota:""};}
+function pinNuevo(){if(window.Panel&&Panel.candado)verCandado();return {paso:CAN&&CAN.hay?"entrar":"crear",d:"",primero:"",actual:"",nota:"",t:+new Date()};}
 function pinMalo(r){verCandado();PIN.d="";PIN.nota=r=="espera"?"Demasiados intentos. Espera "+Math.max(1,Math.ceil((CAN&&CAN.espera||60)/60))+" min":"Ese no es el PIN. Prueba otra vez";}
 function pinListo(){var d=PIN.d,r;PIN.d="";PIN.nota="";
   if(PIN.paso=="entrar"){r=Panel.candadoProbar(d);if(r=="ok"){PIN.paso="menu";PIN.actual=d;}else pinMalo(r);}
@@ -1486,7 +1507,7 @@ function pinListo(){var d=PIN.d,r;PIN.d="";PIN.nota="";
     if(r=="ok"){guardarLocal("sinCandado","");ir("ajustes");llega("PIN guardado. Para salir del panel toca pedirlo","ok");}
     else{PIN.paso="crear";PIN.primero="";PIN.nota="No se pudo guardar. Prueba otra vez";}}}
 /* si nadie sigue tecleando, se cierra: nadie debe encontrarse el menú abierto */
-function vencePin(){if(PAG=="candado"&&+new Date()-ultimoToque>30000)ir("ajustes");}
+function vencePin(){if(PAG=="candado"&&+new Date()-Math.max(PIN.t,ultimoDedo)>30000)ir("ajustes");}
 PAGINAS.candado=function(){
   var p=PIN.paso,h="",i,q=["1","2","3","4","5","6","7","8","9"];
   if(!CAN)return {t:"Bloqueo para niños",c:'<div class="c">Esta versión de la app no tiene bloqueo.</div>'};
@@ -1519,7 +1540,7 @@ function entrarMarco(){
   enMarco=true;$("marco").className=noche?"reloj":grande()&&FOTO.url?"":"lejos";
   $("marcoimg").style.backgroundImage=$("marco").className?"":"url("+FOTO.url+")";
   poner("marcohora",reloj12(local()));pintarMarco();renderTempos();
-  mostrar("marco",true);brillo(noche?0.05:0.4);}
+  mostrar("marco",true);brilloMarco();}
 function pintarMarco(){
   var c=$("marco").className,m=nuevos()[0],i,h="",l,n=0;
   if(!c){poner("marcotit",m?esc(m.de+": "+m.tit):FOTO.pie);return;}
@@ -1528,7 +1549,7 @@ function pintarMarco(){
   for(l=deGrupo(0),i=0;i<l.length&&n<(m||VERT?2:3);i++)if(!l[i].hecha){n++;h+='<div class="gra">'+esc(l[i].texto)+' <span class="q '+claseDe(l[i].para)+'">'+esc(nombreDe(l[i].para))+"</span></div>";}
   if(!n)h+='<div class="gra">'+(D?"Todo listo por hoy":"Sin datos todavía")+"</div>";
   poner("marcolista",h);}
-function salirMarco(){enMarco=false;ultimoToque=+new Date();mostrar("marco",false);$("marcoimg").style.backgroundImage="";brillo(-1);
+function salirMarco(){recienCerrado();enMarco=false;ultimoToque=+new Date();mostrar("marco",false);$("marcoimg").style.backgroundImage="";brillo(-1);
   if(+new Date()-ultimaCarga>30000)cargar();}   /* de noche se consulta poco: al volver, datos frescos */
 
 /* ---------- batería: una batería vieja siempre al 100 % se puede hinchar; se avisa si se calienta o falla */
@@ -1632,7 +1653,7 @@ function mostrarFotoFiesta(){if(!FIESTA.activa||!FIESTA.fotos.length)return;
   var f=FIESTA.fotos[FIESTA.i%FIESTA.fotos.length];FIESTA.i++;
   conFoto(f.id,function(url){if(!FIESTA.activa)return;var im=$("fiestaImg");im.style.display="block";im.style.backgroundImage="url("+url+")";
     poner("fiestaPie",esc(f.pie||""));});}
-function terminarFiesta(){
+function terminarFiesta(){recienCerrado();
   for(var i=0;i<FIESTA.timers.length;i++){clearTimeout(FIESTA.timers[i]);clearInterval(FIESTA.timers[i]);}
   FIESTA.timers=[];FIESTA.activa=false;FIESTA.fase="";
   if(window.Panel&&Panel.musica)Panel.musica("");
@@ -1643,7 +1664,13 @@ function terminarFiesta(){
 
 /* ---------- reloj: una vez por segundo */
 var momento="",minuto=-1;
-function tic(){
+/* si la tablet corrige su hora hacia atrás, lo que se contaba con la hora vieja quedaría esperando de más: se corre todo */
+var ULT_TIC=0;
+function revisarHora(){var ahora=+new Date(),d=ahora-ULT_TIC,i;
+  if(ULT_TIC&&d<-2000){cambioPag=0;DEDO=0;ultimoToque=ultimoDedo=PIN.t=ahora;LAZ.t+=d;LAZ.cerrada+=d;LAZ.visto+=d;LAZ.desde=0;CAM.desde=0;if(SONANDO)SONANDO.hasta+=d;
+    for(i=0;i<LAZ.tempos.length;i++)LAZ.tempos[i].fin+=d;for(i=0;i<TEMPOS.length;i++)TEMPOS[i].fin+=d;guardarTempos();}
+  ULT_TIC=ahora;}
+function tic(){revisarHora();
   var d=local(),h=reloj12(d);
   latido(d);
   if(medir()){pintar();if(OBRA.id)medirObra();if(enMarco){salirMarco();entrarMarco();}}
@@ -1709,6 +1736,8 @@ var AC={
   devolverfotos:function(){QUITADAS=[];trasQuitar();avisar("Fotos de vuelta","ok","",null,2500);},
   tnombre:function(i){NOMBRE=+i;pintar();},
   pon:function(n){nuevoTempo(+n);},
+  libre:function(n){LIBRE=Math.max(1,Math.min(180,LIBRE+ +n));guardarLocal("tempoLibre",LIBRE);pintar();},
+  ponlibre:function(){nuevoTempo(LIBRE);},
   qui:quitarTempo,
   apagar:apagarTempo,
   asp:aspToque,
@@ -1734,15 +1763,15 @@ var AC={
   sinpin:function(){guardarLocal("sinCandado",1);pintar();},
   pagina:function(){if(CAN&&CAN.hay)return avisar("Primero sal del panel con el PIN, desde Bloqueo para niños","es");if(window.Panel&&Panel.paginaInstalar)Panel.paginaInstalar();},
   sonido:function(){if(window.Panel&&Panel.sonar)Panel.sonar();avisar("Debió sonar ahora. Si no lo oíste, sube el volumen");},
-  salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta,lazcerrar:cerrarLaz
+  salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta,lazcerrar:tocarLaz
 };
-function hacer(a){ultimoToque=+new Date();var i=a.indexOf(":"),n=i<0?a:a.substr(0,i);
+function hacer(a){ultimoToque=PIN.t=+new Date();var i=a.indexOf(":"),n=i<0?a:a.substr(0,i);
   DEDO=0;TOCANDO=true;try{if(AC.hasOwnProperty(n))AC[n](i<0?"":a.substr(i+1));}finally{TOCANDO=false;}}
 function conAccion(e){while(e&&e!==document){if(e.nodeType==1&&e.getAttribute("data-a"))return e;e=e.parentNode;}return null;}
 var bajoDedo=null,claseAntes="";
 function soltarDedo(){if(bajoDedo){bajoDedo.className=limpio((" "+bajoDedo.className+" ").replace(" pu "," "));bajoDedo=null;}}
 document.addEventListener("click",function(ev){var e=conAccion(ev.target);if(!e)return;ev.preventDefault();
-  if(+new Date()-cambioPag<350)return;      /* el segundo toque de un doble toque caería en la página nueva */
+  var hace=new Date()-cambioPag;if(hace>=0&&hace<400)return;      /* el segundo toque de un doble toque caería en la página nueva */
   hacer(e.getAttribute("data-a"));},false);
 document.addEventListener("touchstart",function(ev){DEDO=ultimoDedo=+new Date();if(!enMarco)ultimoToque=+new Date();
   soltarDedo();var e=conAccion(ev.target);if(!e||e.id=="marco"||tieneClase(e,"ov"))return;

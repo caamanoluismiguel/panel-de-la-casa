@@ -210,7 +210,7 @@ test('Lázaro: la respuesta sale, se va sola, se cierra con un toque y una vieja
   p.pasa(9); p.g.pintarLaz(); assert.ok(p.seVe('laz'));
   p.pasa(3); p.g.pintarLaz(); assert.ok(!p.seVe('laz'), 'se va sola');
   di({ estado: 'bien', resp: 'Vieja' }, 60000); assert.ok(!p.seVe('laz'), 'al reconectar no repite la anterior');
-  di({ estado: 'mal', resp: 'No te entendí' }); p.hacer('lazcerrar'); assert.ok(!p.seVe('laz'));
+  di({ estado: 'mal', resp: 'No te entendí' }); p.hacer('lazcerrar'); assert.ok(p.seVe('laz'), 'un toque que ya venía no la cierra'); p.pasa(1); p.hacer('lazcerrar'); assert.ok(!p.seVe('laz'));
   di({ estado: 'mal', resp: 'No te entendí' }, 40); assert.ok(!p.seVe('laz'), 'cerrada, no vuelve al reconectarse');
   di({ estado: 'bien', resp: 'Otra' }, 40); assert.ok(p.seVe('laz'), 'una nueva sí sale');
   di({ estado: 'espera', suena: ['Pasta'] }, 90000); assert.match(p.$('laz').innerHTML, /Pasta/);
@@ -230,4 +230,75 @@ test('la mano o la penumbra no cierran la página ni hacen parpadear el brillo; 
     for (let i = 0; i < 25; i++) p.pasa(1);
     assert.ok(oscuro(p), 'ya nadie toca y sigue oscuro');
   }
+});
+
+const lazaro = (p, o, cuando) => p.g.lazaro(JSON.stringify(Object.assign({ estado: 'espera', hace: 0 }, o)), cuando || p.ahora);
+
+test('Lázaro: una respuesta nueva se ve aunque le suene un temporizador, y al irse vuelve lo que suena', () => {
+  const p = panel('2026-12-21T10:42');
+  lazaro(p, { estado: 'bien', resp: 'Son las 10:42', suena: ['Pasta'] }); assert.match(p.$('laz').innerHTML, /10:42/);
+  p.pasa(12); p.g.pintarLaz(); assert.match(p.$('laz').innerHTML, /Se acabó el tiempo: Pasta/);
+  p.g.atras(); assert.ok(!p.seVe('laz'));
+  lazaro(p, { estado: 'bien', resp: 'Son las 10:42', hace: 12000, listos: [{ n: 'Pasta', h: 1000 }] }); assert.ok(!p.seVe('laz'), 'la que ya cerraron no vuelve cuando deja de sonar');
+  lazaro(p, { listos: [{ n: 'Pasta', h: 1000 }, { n: 'Arroz', h: 0 }] }); assert.match(p.$('laz').innerHTML, /Ya terminó: Pasta y Arroz/);
+  lazaro(p, { listos: [{ n: 'Horno', h: 1900000 }] }); assert.ok(!p.seVe('laz'), 'pasada media hora ya no avisa');
+});
+
+test('Lázaro: la respuesta que esperó a que terminaran de escribir se alcanza a leer; una muy vieja no sale', () => {
+  const p = panel('2026-12-21T10:42');
+  lazaro(p, { estado: 'bien', resp: 'Son las 10:41' }, p.ahora - 50000); assert.ok(p.seVe('laz'));
+  lazaro(p, { estado: 'bien', resp: 'Otra' }, p.ahora - 300000); assert.ok(!p.seVe('laz'));
+  lazaro(p, { estado: 'oye' }, p.ahora - 50000); assert.ok(!p.seVe('laz'), 'ya no está oyendo');
+});
+
+test('Lázaro: de noche la respuesta sube el brillo para leerse y después vuelve a bajar', () => {
+  const p = panel('2026-12-21T22:30'); p.g.entrarMarco(); assert.equal(p.brillo, 0.05);
+  lazaro(p, { estado: 'bien', resp: 'Son las 10:30' }); assert.equal(p.brillo, 0.35);
+  p.pasa(12); p.g.pintarLaz(); assert.equal(p.brillo, 0.05);
+  lazaro(p, { listos: [{ n: 'Pasta', h: 0 }] }); assert.equal(p.brillo, 0.05, 'un aviso que se queda no alumbra el cuarto');
+});
+
+test('los temporizadores de Lázaro se ven aquí, y se van solos sin sonar en la tablet', () => {
+  const p = panel('2026-12-21T10:42');
+  lazaro(p, { tempos: [{ n: 'Arroz <b>', q: 65000, s: 1200 }] }); p.hacer('go:tiempo');
+  assert.match(p.js('PAGINAS.tiempo().c'), /Arroz &lt;b&gt;/); assert.match(p.js('PAGINAS.tiempo().c'), /En Lázaro/);
+  p.pasa(66); assert.ok(!p.alarma); assert.equal(p.js('LAZ.tempos.length'), 0); assert.doesNotMatch(p.js('PAGINAS.tiempo().c'), /En Lázaro/);
+});
+
+test('el temporizador libre: se escogen los minutos y arranca con esos', () => {
+  const p = panel('2026-12-21T10:42'); p.hacer('go:tiempo');
+  p.hacer('libre:5'); p.hacer('libre:1'); p.hacer('libre:1'); assert.match(p.js('PAGINAS.tiempo().c'), /Empezar 32 min/);
+  p.hacer('ponlibre'); assert.equal(p.js('TEMPOS[0].min'), 32);
+  for (let i = 0; i < 50; i++) p.hacer('libre:-5'); assert.equal(p.js('LIBRE'), 1);
+});
+
+test('si la tablet atrasa su hora, los temporizadores y los toques no quedan esperando', () => {
+  const p = panel('2026-12-21T10:42'); p.hacer('go:tiempo'); p.hacer('pon:3'); p.pasa(2);
+  const falta = p.js('TEMPOS[0].fin') - p.ahora;
+  p.js('ULT_TIC+=3600000;TEMPOS[0].fin+=3600000;cambioPag+=3600000;ultimoToque+=3600000;tic()');
+  assert.ok(Math.abs(p.js('TEMPOS[0].fin') - p.ahora - falta) < 1500); assert.ok(p.js('cambioPag') <= p.ahora && p.js('ultimoToque') <= p.ahora);
+});
+
+test('cerrar una capa cuenta como cambio de página: el segundo toque no pasa a lo de abajo', () => {
+  for (const f of ['salirMarco', 'cerrarLaz', 'cerrarVer', 'cerrarObra', 'terminarFiesta', 'apagarTempo']) {
+    const p = panel('2026-12-21T10:42'); p.js('cambioPag=0'); p.js(f + '()'); assert.equal(p.js('cambioPag'), p.ahora, f);
+  }
+});
+
+test('un mensaje a medio escribir sigue ahí al volver; al responder otro se empieza en blanco', () => {
+  const p = panel('2026-12-21T10:42'); p.g.abrirEscribir(); p.$('toquetxt').value = 'ya voy'; p.hacer('go:inicio');
+  p.g.abrirEscribir(); assert.equal(p.$('toquetxt').value, 'ya voy');
+  p.g.abrirEscribir({ para: ['Ana'] }); assert.equal(p.$('toquetxt').value, '');
+});
+
+test('la nueva obra espera a que se vaya la respuesta de Lázaro, y Lázaro queda por encima de ella', () => {
+  const p = panel('2026-12-21T10:42'); lazaro(p, { estado: 'bien', resp: 'Hola' }); assert.ok(p.js('obraOcupado()'));
+  const z = id => +HTML.match(new RegExp('#' + id + '\\{[^}]*z-index:(\\d+)'))[1];
+  assert.ok(z('laz') > z('obra') && z('laz') < z('fiesta'));
+});
+
+test('el PIN se vence aunque alguien siga pasando por delante', () => {
+  const p = panel('2026-12-21T10:42'); p.js('PAG="candado";PIN=pinNuevo()');
+  for (let i = 0; i < 32; i++) { p.pasa(1); p.g.camara('mov', '1'); }
+  assert.notEqual(p.js('PAG'), 'candado');
 });
