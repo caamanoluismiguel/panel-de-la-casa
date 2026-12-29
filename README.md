@@ -159,7 +159,7 @@ Si el script no ofrece ninguna versión, la tablet la busca en el ayudante, como
 
 ## Lázaro, el asistente (opcional)
 
-Otro celular con la app Lázaro oye y contesta; el panel muestra «Te oigo», «Pensando» y la respuesta sobre cualquier página. El panel solo escucha: no le puede dar órdenes. Va cifrado por el Wi-Fi de la casa (puerto 8766) y se reconoce por la huella de su certificado. `construir.sh` lee `huella` y `clave` de `~/.config/lazaro/enlace`; si no están, la app se construye igual, sin asistente.
+Otro celular con la app Lázaro oye y contesta; el panel muestra «Te oigo», «Pensando» y la respuesta sobre cualquier página. El panel solo escucha: no le puede dar órdenes. Lo que sale del modelo local lleva el aviso «Puede equivocarse». Va cifrado por el Wi-Fi de la casa (puerto 8766) y se reconoce por la huella de su certificado. `construir.sh` lee `huella` y `clave` de `~/.config/lazaro/enlace`; si no están, la app se construye igual, sin asistente.
 
 ## Cielo de esta noche
 

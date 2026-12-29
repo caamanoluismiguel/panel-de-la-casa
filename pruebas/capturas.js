@@ -24,6 +24,7 @@ const P = {
   'lazaro-clima': [, () => lazaro('{"estado":"bien","dicho":"qué clima hará mañana en bogotá","resp":"Mañana: 19° y 9°, lluvia ligera. 70 % de probabilidad","hace":0}')],
   'lazaro-clima-noche': [, () => lazaro('{"estado":"bien","dicho":"qué clima hará mañana en bogotá","resp":"Mañana: 19° y 9°, lluvia ligera. 70 % de probabilidad","hace":0}'), NOCHE],
   'lazaro-largo': [, () => lazaro('{"estado":"bien","dicho":"qué tareas hay para hoy","resp":"Para hoy: @@, @@, comprar pan","hace":0}'), , { vista: 'grande' }],
+  'lazaro-ia': [, () => lazaro(JSON.stringify({ estado: 'bien', ia: true, dicho: 'por qué el cielo se ve azul de día y naranja cuando el sol se está escondiendo', resp: 'La luz del sol trae todos los colores y el aire desvía más el azul, por eso lo vemos por todo el cielo. Al atardecer la luz cruza más aire, el azul se queda en el camino y a los ojos les llega sobre todo el naranja y el rojo. Por eso los atardeceres con nubes altas se ven tan encendidos sobre la ciudad de Bogotá.', hace: 0 }))],
   'lazaro-mal': [, () => { hacer('go:casa'); lazaro('{"estado":"mal","dicho":"","resp":"No te entendí, ¿me repites?","hace":0}'); }],
   'lazaro-suena': [, () => lazaro('{"estado":"espera","suena":["Pasta"],"hace":0}')], 'lazaro-marco': [, () => { entrarMarco(); lazaro('{"estado":"bien","dicho":"a cómo está el dólar","resp":"Dólar: $3.387","hace":0}'); }],
   'primera-vez': [() => { EJ.red = false; }], 'primera-vez-grande': [() => { EJ.red = false; }, , , { vista: 'grande' }],

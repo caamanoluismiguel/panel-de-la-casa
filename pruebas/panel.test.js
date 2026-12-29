@@ -44,12 +44,12 @@ test('con un temporizador sonando la fiesta espera a que lo apaguen', () => {
 
 test('si apagan la luz durante la fiesta, la pantalla no baja al mínimo; al terminar sí pasa al reloj', () => {
   let p = panel('2026-12-24T09:00', { cuentas: HOY });
-  p.g.camara('luz', '5');
+  p.g.camara('luz', '5'); p.pasa(7);
   assert.equal(p.brillo, 0.9); assert.ok(!p.seVe('marco'));
-  p.toca('fiesta');
+  p.toca('fiesta'); p.pasa(21);
   assert.ok(p.seVe('marco')); assert.equal(p.brillo, 0.05);
   p = panel('2026-12-24T09:00', { cuentas: HOY, sensor: true, guardado: { luzConfiable: '1' } });
-  p.g.luzSensor(200); p.g.luzSensor(1);
+  p.g.luzSensor(200); p.g.luzSensor(1); p.pasa(7);
   assert.equal(p.brillo, 0.9); assert.ok(!p.seVe('marco'));
 });
 
@@ -86,7 +86,7 @@ test('un sensor que siempre da 0 no deja el panel a oscuras; cuando ve luz, se u
   p.g.luzSensor(0); p.g.luzSensor(0);
   assert.ok(!p.seVe('marco')); assert.equal(p.js('LUZ.sensor'), false);
   p.g.luzSensor(100); assert.equal(p.js('LUZ.sensor'), true); assert.equal(p.guardado.luzConfiable, '1');
-  p.g.luzSensor(1); assert.ok(p.seVe('marco'));
+  p.g.luzSensor(1); p.pasa(7); assert.ok(p.seVe('marco'));
 });
 
 // ---------------------------------------------------------------- teclado
@@ -134,7 +134,7 @@ const oscuro = p => p.seVe('marco') && p.$('marco').className === 'reloj';
 
 test('sensor pegado en 0 de día: la cámara lo desmiente, vuelve el panel y se le quita la confianza guardada', () => {
   const p = panel('2026-12-22T10:00', VIO);
-  p.g.luzSensor(200); p.g.luzSensor(0);
+  p.g.luzSensor(200); p.g.luzSensor(0); p.pasa(7);
   assert.ok(oscuro(p)); assert.equal(p.js('CAM.activa'), true, 'de día la cámara sigue prendida para comprobar');
   conCamara(p, 30, 200); assert.ok(oscuro(p), 'no se apura');
   conCamara(p, 45, 200); assert.ok(!oscuro(p));
@@ -145,7 +145,7 @@ test('sensor pegado en 0 de día: la cámara lo desmiente, vuelve el panel y se 
 
 test('sensor mudo desde la madrugada: al amanecer la cámara lo desmiente', () => {
   const p = panel('2026-12-22T05:00', VIO);
-  p.g.luzSensor(1); p.pasa(1); assert.ok(oscuro(p)); assert.equal(p.js('CAM.activa'), false);
+  p.g.luzSensor(1); p.pasa(1); p.pasa(7); assert.ok(oscuro(p)); assert.equal(p.js('CAM.activa'), false);
   p.ahora = hora('2026-12-22T06:00'); p.pasa(1); assert.equal(p.js('CAM.activa'), true);
   conCamara(p, 90, 180); assert.ok(!oscuro(p));
 });
@@ -215,4 +215,17 @@ test('Lázaro: la respuesta sale, se va sola, se cierra con un toque y una vieja
   p.g.atras(); assert.ok(!p.seVe('laz'));
   di({ estado: 'oye' }); p.g.lazaro(null, p.ahora); assert.ok(!p.seVe('laz'), 'si se corta, no queda «Te oigo»');
   p.g.lazaro('roto', p.ahora); assert.ok(!p.seVe('laz'));
+});
+
+test('la mano o la penumbra no cierran la página ni hacen parpadear el brillo; apagar la luz sí, cuando ya nadie toca', () => {
+  for (const camara of [false, true]) {
+    const p = panel('2026-12-22T19:30', camara ? {} : VIO), luz = v => camara ? p.g.camara('luz', String(v)) : p.g.luzSensor(v);
+    luz(camara ? 90 : 29); p.pasa(4); const b = p.brillo;
+    p.g.hacer('go:fechas'); luz(1); p.pasa(1); p.pasa(1); luz(camara ? 90 : 29); p.pasa(8);
+    assert.equal(p.js('PAG'), 'fechas', 'una mano de paso'); assert.ok(!p.seVe('marco')); if (!camara) assert.equal(p.brillo, b);
+    luz(1); for (let i = 0; i < 40; i++) p.pasa(1);
+    assert.equal(p.js('PAG'), 'fechas', 'está leyendo casi a oscuras');
+    for (let i = 0; i < 25; i++) p.pasa(1);
+    assert.ok(oscuro(p), 'ya nadie toca y sigue oscuro');
+  }
 });

@@ -509,17 +509,22 @@ function ocultarAviso(){clearTimeout(AV.t);AV.fn=null;AV.des=AV.visto=false;most
 function llega(t,c,bt,fn,ms){if(AV.visto&&AV.des&&c!="no")return;avisar(t,c,bt,fn,ms);}
 
 /* ---------- cámara como sensor: luz del cuarto, alguien pasa, gesto de la mano */
-var CAM={ok:null,luz:-1,t:0,oscuro:false,err:"",activa:true};
+var CAM={ok:null,luz:-1,t:0,oscuro:false,desde:0,err:"",activa:true};
 function modoReloj(){return esNoche()||CAM.oscuro;}
 /* sensor de luz de la tablet: si Fire OS lo entrega, la cámara no hace falta para saber si apagaron la luz */
 /* El sensor solo se usa después de que haya visto luz (más de 15 lux) al menos una vez, y puede perder la confianza:
    si de día dice "oscuro" y la cámara ve luz un minuto seguido, manda la cámara, y al sensor no se le vuelve a creer
    hasta una hora después, si ve luz otra vez. Que calle es normal (solo avisa cuando la luz cambia): el silencio cuenta
    únicamente de día, a oscuras, durante una hora y sin cámara que pueda comprobar. */
-var LUZ={hay:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),sensor:false,lux:-1,confiable:false,t:0,duda:0,contra:0,ciego:0};
+var LUZ={hay:!!(window.Panel&&Panel.hayLuz&&Panel.hayLuz()),sensor:false,lux:-1,confiable:false,t:0,duda:0,contra:0,ciego:0,cambio:0};
 try{LUZ.confiable=localStorage.getItem("luzConfiable")=="1";LUZ.duda=+localStorage.getItem("luzDuda")||0;}catch(e){}
 LUZ.sensor=LUZ.hay&&LUZ.confiable;
-function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;
+/* la mano que toca tapa el sensor y la cámara: a oscuras solo cuando dura, y nunca con alguien usando el panel */
+function parecePenumbra(si){if(CAM.oscuro)return;if(!si)CAM.desde=0;else if(!CAM.desde)CAM.desde=+new Date();}
+function revisarPenumbra(){var ahora=+new Date();
+  if(CAM.desde&&ahora-CAM.desde>=6000&&ahora-ultimoDedo>=20000&&!ocupada())cuartoOscuro(true);
+  if(LUZ.cambio&&ahora-LUZ.cambio>=3000&&ahora-ultimoDedo>=3000){LUZ.cambio=0;if(!enMarco&&!SONANDO&&!FIESTA.activa)brillo(-1);}}
+function cuartoOscuro(oscuro){var antes=CAM.oscuro;CAM.oscuro=oscuro;CAM.desde=0;
   if(CAM.oscuro&&!antes){if(enMarco)salirMarco();entrarMarco();}
   if(!CAM.oscuro&&antes&&enMarco&&$("marco").className=="reloj"){salirMarco();}}
 window.luzSensor=function(lux){
@@ -528,9 +533,9 @@ window.luzSensor=function(lux){
   if(!LUZ.confiable&&lux>15&&LUZ.t-LUZ.duda>=3600000){LUZ.confiable=true;try{localStorage.setItem("luzConfiable","1");}catch(e){}}
   LUZ.sensor=LUZ.hay&&LUZ.confiable;
   if(!LUZ.sensor){revisarCamara();return;}               /* todavía no ha visto luz: manda la cámara */
-  if(!CAM.oscuro&&lux<5)cuartoOscuro(true);              /* apagaron la luz (umbral por ajustar en la tablet) */
-  else if(CAM.oscuro&&lux>15)cuartoOscuro(false);        /* la prendieron */
-  if(!enMarco&&!SONANDO&&!FIESTA.activa)brillo(-1);                      /* el brillo sigue la luz del cuarto */
+  parecePenumbra(lux<5);                                 /* apagaron la luz (umbral por ajustar en la tablet) */
+  if(CAM.oscuro&&lux>15)cuartoOscuro(false);             /* la prendieron */
+  LUZ.cambio=LUZ.cambio||LUZ.t;                          /* el brillo sigue la luz del cuarto, sin parpadear cuando pasa una mano */
   revisarCamara();};
 /* se mira cada segundo: ¿el sensor dice que está oscuro en pleno día y no es cierto? */
 function revisarSensor(){var ahora=+new Date();
@@ -551,8 +556,8 @@ window.camara=function(tipo,v){
   CAM.ok=true;
   if(tipo=="luz"){CAM.luz=+v;CAM.t=ahora;
     if(LUZ.sensor)return;                                   /* manda el sensor de luz */
-    if(!CAM.oscuro&&CAM.luz<18)cuartoOscuro(true);          /* apagaron la luz */
-    else if(CAM.oscuro&&CAM.luz>35)cuartoOscuro(false);      /* la prendieron */
+    parecePenumbra(CAM.luz<18);                             /* apagaron la luz */
+    if(CAM.oscuro&&CAM.luz>35)cuartoOscuro(false);      /* la prendieron */
     return;}
   if(tipo=="mov"){
     if(CAM.oscuro)return;                                   /* a oscuras, el panel no se prende por pasar */
@@ -583,7 +588,7 @@ function pintarLaz(){var o=LAZ.o,h="",c="",s=o&&o.suena||[],r;
     if(s.length){c="oye";h='<div class="q">Suena en Lázaro</div><div class="r">Se acabó el tiempo: '+esc(y(s))+"</div>";}
     else if(+new Date()-LAZ.t<lazDura(o)){c=o.estado;r=String(o.resp||"");
       h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q a">Lázaro</div><div class="r">Pensando…</div>':
-        '<div class="q'+(c=="mal"?"":" a")+'">'+(c=="mal"?"Lázaro no pudo":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
+        '<div class="q'+(c=="mal"?"":" a")+'">'+(c=="mal"?"Lázaro no pudo":o.ia?"Lázaro, con su IA. Puede equivocarse":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
   if(h){if($("laz").className!=c)$("laz").className=c;poner("laz",h);}
   mostrar("laz",!!h);}
 function cerrarLaz(){LAZ.cerrada=LAZ.t;pintarLaz();}
@@ -639,7 +644,10 @@ function clases(){
   if(document.body.className!=c)document.body.className=c;}
 /* no se confía en el giro que avisa Android: se mira la medida, también cada segundo */
 function medir(){var v=(window.innerHeight||533)>(window.innerWidth||853);if(v!==VERT){VERT=v;return true;}return false;}
+/* un dato que llega con el dedo puesto no cambia la página debajo: el toque se perdería. Se pinta al soltar */
+var DEDO=0,TOCANDO=false,tPinta=null;
 function pintar(){
+  if(DEDO&&!TOCANDO&&+new Date()-DEDO<3000){clearTimeout(tPinta);tPinta=setTimeout(pintar,400);return;}
   franja();clases();
   var r=RAIZ[PAG]||(PADRE[PAG]?"casa":PAG),n=nuevos().length,h="",i,x;
   for(i=0;i<MENU.length;i++){x=MENU[i];h+='<div class="nv'+(r==x[0]?" a":"")+'" data-a="go:'+x[0]+'"><i'+(r==x[0]?' class="su"':"")+'></i><span>'+ic(x[1])+x[2]+'</span>'+
@@ -1646,7 +1654,7 @@ function tic(){
   revisarTempos();vencePin();
   enviarPend();revisarMsj();revisarBorrar();
   revisarCamara();
-  revisarSensor();
+  revisarSensor();revisarPenumbra();
   revisarAsp(d);
   var vs=verSugeridas();if(sugVisibles!==null&&vs!==sugVisibles&&PAG=="tareas")pintar();sugVisibles=vs;
   if(OBRA.id&&(SONANDO||modoReloj()))cerrarObra();
@@ -1725,18 +1733,20 @@ var AC={
   sonido:function(){if(window.Panel&&Panel.sonar)Panel.sonar();avisar("Debió sonar ahora. Si no lo oíste, sube el volumen");},
   salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta,lazcerrar:cerrarLaz
 };
-function hacer(a){ultimoToque=+new Date();var i=a.indexOf(":"),n=i<0?a:a.substr(0,i);if(AC.hasOwnProperty(n))AC[n](i<0?"":a.substr(i+1));}
+function hacer(a){ultimoToque=+new Date();var i=a.indexOf(":"),n=i<0?a:a.substr(0,i);
+  DEDO=0;TOCANDO=true;try{if(AC.hasOwnProperty(n))AC[n](i<0?"":a.substr(i+1));}finally{TOCANDO=false;}}
 function conAccion(e){while(e&&e!==document){if(e.nodeType==1&&e.getAttribute("data-a"))return e;e=e.parentNode;}return null;}
 var bajoDedo=null,claseAntes="";
 function soltarDedo(){if(bajoDedo){bajoDedo.className=limpio((" "+bajoDedo.className+" ").replace(" pu "," "));bajoDedo=null;}}
 document.addEventListener("click",function(ev){var e=conAccion(ev.target);if(!e)return;ev.preventDefault();
   if(+new Date()-cambioPag<350)return;      /* el segundo toque de un doble toque caería en la página nueva */
   hacer(e.getAttribute("data-a"));},false);
-document.addEventListener("touchstart",function(ev){ultimoDedo=+new Date();if(!enMarco)ultimoToque=+new Date();
+document.addEventListener("touchstart",function(ev){DEDO=ultimoDedo=+new Date();if(!enMarco)ultimoToque=+new Date();
   soltarDedo();var e=conAccion(ev.target);if(!e||e.id=="marco"||tieneClase(e,"ov"))return;
   bajoDedo=e;e.className+=" pu";},false);
 document.addEventListener("touchmove",soltarDedo,false);document.addEventListener("touchcancel",soltarDedo,false);
-document.addEventListener("touchend",function(){ultimoDedo=+new Date();var e=bajoDedo;setTimeout(function(){if(bajoDedo===e)soltarDedo();},160);},false);
+document.addEventListener("touchend",function(){ultimoDedo=+new Date();var e=bajoDedo,d=DEDO;setTimeout(function(){if(DEDO===d)DEDO=0;},450);   /* el clic llega 300 ms después */
+  setTimeout(function(){if(bajoDedo===e)soltarDedo();},160);},false);
 $("nuevatxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)guardar();};
 $("toquetxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)AC.enviar();};
 (function(){var si=function(){ultimoToque=+new Date();if(this.offsetHeight)avisarEscribiendo(true);},   /* Enter guarda y esconde el campo: ese ya no cuenta */
