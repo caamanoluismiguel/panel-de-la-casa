@@ -189,14 +189,16 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .grande #cifrasg{display:block}
 .grande #btempo{left:24px;top:24px}
 .grande #foto{right:286px;width:auto;top:14px}
-.grande #img{bottom:75px;border-radius:22px 22px 0 0}
-.grande #foto .pie{bottom:77px;padding:9px 18px 5px;font-size:19px;line-height:23px;border-radius:0}
-.grande #vfoto{display:block;position:absolute;left:0;right:0;bottom:0;height:77px;padding:0 18px;background:#16161A;color:#fff;border-radius:0 0 22px 22px}
-#vfoto .se{font-size:21px;line-height:24px;height:48px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.grande #img{bottom:94px;border-radius:22px 22px 0 0}
+/* el título de la foto va en su propia etiqueta, separado de la banda del versículo */
+.grande #foto .pie{left:12px;right:auto;max-width:80%;bottom:108px;padding:7px 14px;font-size:17px;line-height:22px;border-radius:14px}
+.grande #vfoto{display:table;table-layout:fixed;position:absolute;left:0;width:100%;bottom:0;height:96px;background:#16161A;color:#fff;border-radius:0 0 22px 22px}
+#vfoto .ce{display:table-cell;vertical-align:middle;padding:0 18px}
+#vfoto .se{font-size:21px;line-height:24px;max-height:48px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 #vfoto .s{color:#C7C7CC}
 .grande.sinverso #vfoto{display:none}
 .grande.sinverso #img{bottom:0;border-radius:22px}
-.grande.sinverso #foto .pie{bottom:0;padding:11px 18px;border-radius:0 0 22px 22px}
+.grande.sinverso #foto .pie{bottom:12px}
 .grande #hoy,.grande.conmsg #hoy{left:auto;right:14px;width:260px;top:238px;bottom:14px;padding:8px 14px 52px}
 .grande #bmsg{left:auto;right:14px;width:260px;top:238px;height:52px;border-radius:26px;padding:15px 16px 0 50px;font-weight:600}
 .grande #bmsg svg{left:14px;top:12px}
@@ -463,7 +465,7 @@ function pedir(accion,params,fn){
 }
 
 /* ---------- estado */
-var D=null, seg=0, ultimoToque=+new Date(), enMarco=false;
+var D=null, seg=0, ultimoToque=+new Date(), ultimoDedo=0, enMarco=false;
 var PAG="inicio", ARG="";                       /* qué página se ve */
 var VERT=false, VISTA={h:leerLocal("vistaH",null),v:leerLocal("vistaV",null)};
 (function(){var antes=false;try{antes=localStorage.getItem("vista")=="grande";}catch(e){}   /* la versión anterior tenía una sola */
@@ -548,9 +550,9 @@ window.camara=function(tipo,v){
   if(tipo=="mano"){ultimoToque=ahora;
     if(SONANDO){apagarTempo();return;}
     if(OBRA.id){cerrarObra();return;}
-    if(esFormulario())return;                               /* no se lleva lo que alguien está escribiendo */
-    if(hojaAbierta()){cerrarHojas();return;}
+    if(hojaAbierta())return;                                /* la mano que toca también tapa la cámara: el gesto nunca cierra una página */
     if(enMarco&&$("marco").className=="reloj"){salirMarco();return;}
+    if(ahora-ultimoDedo<2500)return;                        /* fue la mano que estaba tocando, no un gesto */
     seg=0;siguienteFoto(1);}
 };
 
@@ -576,7 +578,7 @@ function ir(p,arg){
     if(p=="aspiradora")aspPedir("estado");
     if(p=="wifi")cargarDisp();
     if(p=="casa"&&!ASP.e&&!ASP.err)aspPedir("estado");}
-  pintar();
+  pintar();if(otra)cambioPag=+new Date();   /* pintar puede tardar en la tablet: el doble toque se cuenta desde que ya se ve */
   if(otra&&p!="inicio"&&!esFormulario())$("otrasc").scrollTop=0;}
 function cerrarHojas(){if(hojaAbierta())ir("inicio");}
 window.atras=function(){
@@ -680,7 +682,7 @@ function pintarInicio(){
   if(m.length)h=ic("msg")+(g?'<div class="cor">'+esc(m[0].de+": "+m[0].tit)+"</div>":'<div class="g cor">'+esc(m[0].tit)+'</div><div class="s m cor">'+esc("De "+m[0].de+(m[0].para?" para "+m[0].para:""))+" · Toca para leer</div>");
   poner("bmsg",h);$("bmsg").className=g?"ab":"su";
   var vs=D&&D.verso;h=vs?'<div class="se">'+esc(vs.texto?"“"+vs.texto+"”":vs.tema)+'</div><div class="s g cor':"";
-  poner("cverso",h&&h+' a">'+esc(vs.cita)+"</div>");poner("vfoto",h&&h+'">'+esc(vs.cita)+"</div>");
+  poner("cverso",h&&h+' a">'+esc(vs.cita)+"</div>");poner("vfoto",h&&'<div class="ce">'+h+'">'+esc(vs.cita)+"</div></div>");
   var hay=lista("f").length>0||lista("d").length>0;
   poner("correo1",esc(D&&D.alias||"el correo del panel"));
   mostrar("sinfotos",!hay);mostrar("pie",!!FOTO.pie&&hay);
@@ -1096,7 +1098,7 @@ function trasQuitar(){guardarLocal("fotosQuitadas",QUITADAS);
   if(FOTO.id&&QUITADAS.indexOf(FOTO.id)>=0){FOTO={url:"",pie:"",k:"f",i:0,id:""};$("img").style.backgroundImage="";$("marcoimg").style.backgroundImage="";}
   pintar();}
 function mesAnio(f){var p=String(f||"").split("-");return p.length<2?"":MESES[(+p[1]||1)-1]+" de "+p[0];}
-function pieDe(k,f){return k=="d"?'<span class="se">'+esc(f.titulo||"Sin título")+"</span> · "+esc(f.nino):esc(f.titulo||"");}
+function pieDe(k,f){return k=="d"?'<span class="se">'+esc(f.titulo||"Sin título")+"</span> · "+esc(f.nino):/^\s*((re|rv|fwd?)\s*:\s*)*(fotos?|im[aá]gen(es)?)?\s*$/i.test(f.titulo||"")?"":esc(f.titulo);}   /* un correo con asunto «Fotos» no es un título */
 function conFoto(id,fn,mini){var c=mini?MINI:cacheFoto;if(c[id])return fn(c[id]);
   pedir(mini?"mini":"foto",{id:id},function(ok,d){if(ok&&d&&(d.url||d.data)){c[id]=d.url||("data:"+d.tipo+";base64,"+d.data);fn(c[id]);}});}
 function siguienteFoto(paso){
@@ -1696,11 +1698,11 @@ function soltarDedo(){if(bajoDedo){bajoDedo.className=limpio((" "+bajoDedo.class
 document.addEventListener("click",function(ev){var e=conAccion(ev.target);if(!e)return;ev.preventDefault();
   if(+new Date()-cambioPag<350)return;      /* el segundo toque de un doble toque caería en la página nueva */
   hacer(e.getAttribute("data-a"));},false);
-document.addEventListener("touchstart",function(ev){if(!enMarco)ultimoToque=+new Date();
+document.addEventListener("touchstart",function(ev){ultimoDedo=+new Date();if(!enMarco)ultimoToque=+new Date();
   soltarDedo();var e=conAccion(ev.target);if(!e||e.id=="marco"||tieneClase(e,"ov"))return;
   bajoDedo=e;e.className+=" pu";},false);
 document.addEventListener("touchmove",soltarDedo,false);document.addEventListener("touchcancel",soltarDedo,false);
-document.addEventListener("touchend",function(){var e=bajoDedo;setTimeout(function(){if(bajoDedo===e)soltarDedo();},160);},false);
+document.addEventListener("touchend",function(){ultimoDedo=+new Date();var e=bajoDedo;setTimeout(function(){if(bajoDedo===e)soltarDedo();},160);},false);
 $("nuevatxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)guardar();};
 $("toquetxt").onkeyup=function(ev){if((ev||window.event).keyCode==13)AC.enviar();};
 (function(){var si=function(){ultimoToque=+new Date();if(this.offsetHeight)avisarEscribiendo(true);},   /* Enter guarda y esconde el campo: ese ya no cuenta */

@@ -19,6 +19,7 @@ const P = {
   'grande': [, , , { vista: 'grande' }], 'grande-noche': [, , NOCHE, { vista: 'grande' }],
   'inicio-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }], 'grande-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }, , { vista: 'grande' }],
   'inicio-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }], 'grande-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }, , , { vista: 'grande' }],
+  'grande-verso-corto': [() => { EJ.datos.verso = { tema: 'Les ha nacido un Salvador, que es Cristo', cita: 'Lucas 2:10-11' }; EJ.datos.fotos.forEach(f => { f.titulo = 'Fotos'; }); }, , , { vista: 'grande' }],
   'primera-vez': [() => { EJ.red = false; }], 'primera-vez-grande': [() => { EJ.red = false; }, , , { vista: 'grande' }],
   'sin-fotos': [() => { EJ.datos.fotos = []; EJ.datos.dibujos = { lista: [] }; }], 'sin-tareas': [() => { EJ.datos.tareas = []; EJ.datos.sugeridas = []; }, () => hacer('go:tareas')],
   'inicio-largas': [() => { for (let i = 0; i < 9; i++) EJ.datos.tareas.unshift({ id: 'x' + i, texto: i % 2 ? '@@' : 'Tarea ' + i, para: i % 3 ? 'Ambos' : 'Tomás' }); }],
@@ -90,6 +91,23 @@ const P = {
       });
       const l = document.getElementById('lista'), h = document.getElementById('hoy').getBoundingClientRect();
       if (h.height && l.getBoundingClientRect().bottom > h.bottom) r.push('la lista no cabe');
+      // ningún texto encima de otro, ni tapado por otra cosa
+      const t = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        const n = w.currentNode, p = n.parentElement; if (!n.textContent.trim() || !p.offsetWidth || /SCRIPT|STYLE/.test(p.tagName)) continue;
+        const g = document.createRange(); g.selectNodeContents(n);
+        let x0 = 0, y0 = 0, x1 = W, y1 = H;
+        for (let a = p; a && a !== document.body; a = a.parentElement) { const c = getComputedStyle(a); if (c.overflow !== 'visible' || c.overflowY !== 'visible') { const b = a.getBoundingClientRect(); x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top); x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom); } }
+        for (const b of g.getClientRects()) {
+          const q = { l: Math.max(b.left, x0), t: Math.max(b.top, y0) + 3, r: Math.min(b.right, x1), b: Math.min(b.bottom, y1) - 3, p, n: n.textContent.trim().slice(0, 25) };
+          if (q.r - q.l < 4 || q.b - q.t < 4) continue;
+          const e = document.elementFromPoint((q.l + q.r) / 2, (q.t + q.b) / 2); if (!e) continue;
+          if (p.contains(e) || e.contains(p)) t.push(q);
+          else if (!e.closest('.ov,#marco,#aviso')) r.push('tapado «' + q.n + '» por ' + (e.id || e.className || e.tagName));
+        }
+      }
+      for (let i = 0; i < t.length; i++) for (let j = 0; j < i; j++) { const a = t[i], b = t[j];
+        if (a.p !== b.p && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 3 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 3) r.push('encima «' + a.n + '» de «' + b.n + '»'); }
       return r;
     });
     mal.forEach(m => fallas.push(arch + ': ' + m));

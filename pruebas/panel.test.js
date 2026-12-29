@@ -188,3 +188,16 @@ test('después de una hora el sensor recupera la confianza si vuelve a ver luz',
   p.ahora += 3600 * 1000; p.g.luzSensor(150);
   assert.equal(p.js('LUZ.sensor'), true); assert.equal(p.guardado.luzConfiable, '1');
 });
+
+test('la mano que toca la pantalla no cierra páginas ni cambia la foto; el gesto solo cambia de foto en el inicio', () => {
+  const p = panel('2026-12-21T10:42'); p.js('var __n=0;siguienteFoto=function(){__n++;}');
+  for (const pag of ['fechas', 'fotos', 'versiculo', 'casa', 'tareas']) { p.js(`ir("${pag}")`); p.g.camara('mano', '400'); assert.equal(p.js('PAG'), pag); }
+  p.js('ir("inicio");ultimoDedo=+new Date()'); p.g.camara('mano', '400'); assert.equal(p.js('__n'), 0);
+  p.js('ultimoDedo=0'); p.g.camara('mano', '400'); assert.equal(p.js('__n'), 1);
+});
+
+test('un asunto genérico no sale como título de la foto', () => {
+  const p = panel('2026-12-21T10:42'), pie = t => p.js(`pieDe("f",{titulo:${JSON.stringify(t)}})`);
+  for (const t of ['Fotos', 'foto ', 'Fwd: Fotos', '', 'Imágenes']) assert.equal(pie(t), '');
+  assert.equal(pie('Fotos del parque'), 'Fotos del parque');
+});
