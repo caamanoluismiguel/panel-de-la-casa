@@ -78,6 +78,8 @@ graph LR
 | `NINOS` | `Sara,Tomás` | los niños: galería de dibujos, tareas y mensajes (opcional; ver [Galería de dibujos](#galería-de-dibujos) y [Mensajes de la casa](#mensajes-de-la-casa)). Un nombre que también esté en `PERSONAS` cuenta como papá |
 | `APODOS` | `Anita=Ana,Sara Lucía=Sara` | otros nombres de las mismas personas, para los correos (opcional). Para cambiarle el nombre a alguien: pon `viejo=nuevo` y ejecuta `aplicarApodos` desde el editor; tareas, dibujos, mensajes y relojes siguen. Cambia también `Celular de …` en `config.json` y reconstruye la app |
 
+   `LAZARO_HUELLA` no se escribe a mano: la crea la función `crearClaveLazaro` si quieres que un asistente de voz lea, agregue y deshaga tareas (opcional). Su clave se ve una sola vez y no abre nada más. Manda por POST `{"k": clave, "a": "tareas"}`, `"tarea_nueva"` (con `id`, `texto` y, si es para otro día, `desde`) o `"tarea_deshacer"` (con `id`).
+
 4. Elige la función `configurar` y toca **Ejecutar**. Autoriza el acceso (Gmail, Drive y servicios externos). En el registro aparecen la **clave de la tablet** y una clave por persona: guárdalas.
    - Si tienes varias cuentas de Google abiertas y la ventana de permisos falla, hazlo en una ventana de incógnito con solo esa cuenta.
 5. **Implementar → Nueva implementación → Aplicación web**, ejecutar como "Yo", acceso "Cualquier usuario". Copia la URL que termina en `/exec`. (La clave protege los datos; sin ella el script responde `{"error":"clave"}`.)

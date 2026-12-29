@@ -368,6 +368,57 @@ function doGet(e) {
   }
 }
 
+// ------------------------------------------------------------------ web: Lázaro, el asistente de voz
+// Su clave solo sirve aquí y solo para tareas: leerlas, agregar y deshacer una que él mismo agregó.
+// No ve mensajes, fotos ni dibujos, y no abre doGet. En el script queda la huella (SHA-256), no la clave.
+const LAZARO = 'Lázaro';
+function doPost(e) {
+  let p;
+  try { p = JSON.parse(e.postData.contents) || {}; } catch (x) { return json_({ error: 'clave' }); }
+  if (!iguales_(prop_('LAZARO_HUELLA', ''), huella_(String(p.k || '')))) return json_({ error: 'clave' });
+  PIDE_ = { quien: LAZARO, tablet: false, v2: true };
+  try {
+    let extra = {};
+    switch (p.a) {
+      case 'tareas': break;
+      case 'tarea_nueva':
+        if (!ID_TABLETA_.test(String(p.id || ''))) return json_({ error: 'id' });   // sin id, repetirla la duplicaría
+        extra = agregarTarea_({ id: p.id, texto: textoCharla_(p.texto), desde: p.desde }, LAZARO);
+        break;
+      case 'tarea_deshacer': {
+        const id = String(p.id || '');
+        if (!ID_TABLETA_.test(id)) return json_({ error: 'id' });
+        // también recuerda el id que no encontró: si la tarea venía en camino, ya no entra
+        guardarTareas_(ts => {
+          const i = ts.findIndex(t => t.id === id);
+          if (i >= 0 && ts[i].de !== LAZARO) { extra.rechazo = { id: id, motivo: 'ajena' }; return; }
+          if (i < 0) return;
+          const t = ts.splice(i, 1)[0];
+          if (!esFutura_(t) && !ts.some(x => !esFutura_(x) && claveTarea_(x.texto) === claveTarea_(t.texto))) olvidarHoy_(t.texto);
+        }, () => { if (!extra.rechazo) recordarId_(id); });
+        break;
+      }
+      default: return json_({ error: 'accion' });
+    }
+    const tareas = tareasVista_().map(t => ({ id: t.id, texto: t.texto, para: t.para, desde: t.desde || '', hecha: !!t.hecha }));
+    return json_(Object.assign({ v: 1, dia: hoy_(), tareas: tareas }, extra));
+  } catch (err) {
+    console.error(err);
+    return json_({ error: 'interno' });
+  }
+}
+
+function huella_(k) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, k).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+
+/** Ejecutar desde el editor para darle clave al asistente, o para cambiarla: la anterior deja de servir. Se ve una sola vez. */
+function crearClaveLazaro() {
+  const k = claveNueva_();
+  conCandado_(() => guardarProp_('LAZARO_HUELLA', huella_(k)));
+  console.log('Clave de Lázaro: ' + k);
+}
+
 function iguales_(a, b) {  // comparación de tiempo constante
   if (!a || a.length !== b.length) return false;
   let dif = 0;
@@ -472,9 +523,13 @@ function recordarIds_(k, nuevos) {
  * o `rechazo` {id, motivo}: 'lleno' (no cabe) o 'id' (no tiene la forma esperada). Sin id, como siempre.
  */
 function tareaNueva_(p, quien) {
+  const extra = agregarTarea_(p, quien);
+  return Object.assign(datos_(), extra);
+}
+function agregarTarea_(p, quien) {
   const texto = String(p.texto || '').trim().slice(0, 120), id = String(p.id || ''), extra = {};
   const rechazar = motivo => { extra.rechazo = { id: id.slice(0, 40), motivo: motivo }; };
-  const datos = cambiarTareas_(ts => {
+  guardarTareas_(ts => {
     if (id && !ID_TABLETA_.test(id)) { rechazar('id'); return; }
     if (id && (ts.some(t => t.id === id) || leer_('TAREAS_IDS', []).indexOf(id) >= 0)) { extra.recibida = id; return; }
     if (!texto) return;
@@ -486,7 +541,7 @@ function tareaNueva_(p, quien) {
     if (!desde) anotarHist_([t]);   // solo se aprende de las de hoy
     if (id) extra.recibida = id;
   }, () => { if (extra.recibida) recordarId_(id); });
-  return Object.assign(datos, extra);
+  return extra;
 }
 
 /** Desde qué día se ve: '' (hoy), 'yyyy-MM-dd' (más adelante) o 'despues'; null si no se entiende. */
@@ -529,7 +584,8 @@ function tareasVista_() {
 }
 
 /** Cambia la lista dentro del candado; `despues` corre cuando ya quedó guardada. */
-function cambiarTareas_(fn, despues) {
+function cambiarTareas_(fn, despues) { guardarTareas_(fn, despues); return datos_(); }
+function guardarTareas_(fn, despues) {
   const dia = hoy_();
   conCandado_(() => {
     const ts = leer_('TAREAS', []).filter(t => !t.hecha || t.dia === dia);
@@ -537,7 +593,6 @@ function cambiarTareas_(fn, despues) {
     escribir_('TAREAS', ts);
     if (despues) despues();
   });
-  return datos_();
 }
 
 // ------------------------------------------------------------------ mensajes de la casa

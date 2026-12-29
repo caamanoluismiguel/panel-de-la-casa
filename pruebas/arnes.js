@@ -157,6 +157,8 @@ function casa(props, o) {
     Object.entries(Object.assign({ a: a, k: k || c.props.CLAVE }, b)).forEach(([x, v]) => { if (v !== undefined) q[x] = String(v); });
     return c.correr('doGet({parameter:' + JSON.stringify(q) + '})');
   };
+  /** Lo que manda el asistente de voz: por POST, con la clave en el cuerpo. */
+  c.manda = b => c.correr('doPost({postData:{contents:' + JSON.stringify(typeof b === 'string' ? b : JSON.stringify(b)) + '}})');
   /** Sube un archivo a una carpeta de Drive, como si lo hiciera el dueño. */
   c.subir = (carpeta, nombre, bytes) => crearSiFalta(carpeta).createFile(imagen('application/octet-stream', nombre, Buffer.from(bytes)));
   c.leer = k => c.props[k] === undefined ? null : JSON.parse(c.props[k]);
