@@ -21,6 +21,18 @@ test(que + ' (Java)', { skip: hayJava ? false : 'no hay JDK' }, () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('el oído de la tablet para el asistente (Java): lo busca, revisa la huella y no suelta la clave a otro', { skip: hayJava ? false : 'no hay JDK' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lazaro-')), ks = path.join(dir, 'p.p12');
+  try {
+    const k = spawnSync(usar('keytool'), ['-genkeypair', '-alias', 'l', '-keyalg', 'EC', '-groupname', 'secp256r1', '-dname', 'CN=prueba', '-storetype', 'PKCS12', '-keystore', ks, '-storepass', 'prueba'], { encoding: 'utf8' });
+    assert.equal(k.status, 0, k.stderr + k.stdout);
+    const c = spawnSync(usar('javac'), ['-encoding', 'UTF-8', '-d', dir, path.join(JAVA, 'Lazaro.java'), path.join(__dirname, 'java/casa/panel/LazaroPrueba.java')], { encoding: 'utf8' });
+    assert.equal(c.status, 0, c.stderr);
+    const r = spawnSync(usar('java'), ['-cp', dir, 'casa.panel.LazaroPrueba', ks], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('todo lo que va a la pantalla pasa por la cola', () => {
   const llamadas = fs.readFileSync(path.join(JAVA, 'MainActivity.java'), 'utf8').split('\n').filter(l => /loadUrl\(/.test(l) && !/^\s*(\/\/|\*)/.test(l));
   assert.equal(llamadas.length, 2, llamadas.join('\n'));   // la página, y la salida de la cola

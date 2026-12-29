@@ -346,6 +346,17 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .v #fiestaTit{font-size:64px;line-height:70px}.v #fiestaNum{font-size:240px}
 
 /* temporizador sonando */
+/* respuesta del asistente: tapa la parte de abajo un rato, también sobre el protector */
+#laz{display:none;position:absolute;left:14px;right:14px;bottom:14px;min-height:150px;border-radius:26px;padding:18px 24px 22px;z-index:30;
+  background:#fff;-webkit-box-shadow:0 0 0 3px #16161A;box-shadow:0 0 0 3px #16161A}
+#laz .q{margin:0;padding:0;font-size:17px;line-height:22px;font-weight:700}
+#laz .d{font-size:19px;line-height:25px;margin-top:4px}
+#laz .r{font-size:32px;line-height:38px;font-weight:600;margin-top:8px;max-height:228px;overflow:hidden}
+#laz .r.lar{font-size:24px;line-height:30px;max-height:240px}
+#laz.oye{background:#7A35C2;color:#fff}#laz.oye .r{font-size:44px;line-height:52px}
+#laz.mal .q{color:#A31919}
+.noche #laz{background:#1C1C1E;-webkit-box-shadow:0 0 0 3px #48484D;box-shadow:0 0 0 3px #48484D}
+.noche #laz.oye{background:#B3261E}.noche #laz.mal .q{color:#FF8A80}
 #sonando{z-index:41;color:#fff;text-align:center}
 #sonando .t1{margin-top:15%;padding:0 20px;font-size:96px;line-height:104px;font-weight:700;letter-spacing:-2px}
 .v #sonando .t1{margin-top:45%}
@@ -413,6 +424,7 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 <div id="marco" data-a="salirmarco"><div class="fu" id="marcoimg"></div><div id="marcohora"></div><div id="marcotit"></div><div id="marcolista"></div><div id="marcofecha"></div><div id="marcocielo"></div><div id="marcotempo" class="ab"></div></div>
 <div id="obra" class="ov" data-a="cerrarobra"><div id="obratit"></div><div id="obraimg"></div><div id="obraficha"><div class="se" id="obrat"></div><div class="m cor" id="obram"></div></div></div>
+<div id="laz" data-a="lazcerrar"></div>
 <div id="fiesta" class="ov" data-a="terminarfiesta"><div class="fu" id="fiestaImg"></div><canvas id="confeti"></canvas><div id="fiestaNum"></div><div id="fiestaTit"></div><div id="fiestaSub"></div><div id="fiestaPie"></div></div>
 <div id="sonando" class="ov ab" data-a="apagar"><div class="t1" id="sonandotit"></div><div class="t2" id="sonandotxt"></div><button id="apagar" class="b" data-a="apagar">Apagar</button></div>
 
@@ -556,6 +568,26 @@ window.camara=function(tipo,v){
     seg=0;siguienteFoto(1);}
 };
 
+/* ---------- Lázaro, el asistente que oye en otro celular. Aquí solo se muestra lo que él avisa (Lazaro.java):
+   {estado: espera|oye|piensa|bien|mal, dicho, resp, hace: ms desde que cambió, suena: [temporizadores que suenan allá]} */
+var LAZ={con:null,o:null,t:0,cerrada:0};
+window.lazaro=function(txt,cuando){var o=null;
+  if(txt)try{o=JSON.parse(txt);}catch(e){return;}
+  LAZ.con=!!o;LAZ.o=o;LAZ.t=o?(cuando||+new Date())-Math.max(0,+o.hace||0):0;
+  if(o&&o.estado!="espera")ultimoToque=+new Date();        /* le están hablando: hay alguien */
+  pintarLaz();if(PAG=="ajustes")pintar();};
+function lazDura(o){var n=String(o.resp||"").length+String(o.dicho||"").length;
+  return o.estado=="oye"||o.estado=="piensa"?30000:o.estado=="espera"?0:Math.min(30000,Math.max(10000,4000+n*90));}
+function pintarLaz(){var o=LAZ.o,h="",c="",s=o&&o.suena||[],r;
+  if(o&&LAZ.t!=LAZ.cerrada){
+    if(s.length){c="oye";h='<div class="q">Suena en Lázaro</div><div class="r">Se acabó el tiempo: '+esc(y(s))+"</div>";}
+    else if(+new Date()-LAZ.t<lazDura(o)){c=o.estado;r=String(o.resp||"");
+      h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q a">Lázaro</div><div class="r">Pensando…</div>':
+        '<div class="q'+(c=="mal"?"":" a")+'">'+(c=="mal"?"Lázaro no pudo":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
+  if(h){if($("laz").className!=c)$("laz").className=c;poner("laz",h);}
+  mostrar("laz",!!h);}
+function cerrarLaz(){LAZ.cerrada=LAZ.t;pintarLaz();}
+
 /* ---------- navegación. Botón atrás de la tablet: cierra lo que esté abierto */
 var PADRE={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio",tiempo:"casa",aspiradora:"casa",wifi:"casa",invitados:"casa",cielo:"casa",fechas:"casa",ajustes:"casa",candado:"ajustes"};
 var RAIZ={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio"};
@@ -585,6 +617,7 @@ window.atras=function(){
   if(SONANDO){apagarTempo();return;}
   if(FIESTA.activa){terminarFiesta();return;}
   if(OBRA.id){cerrarObra();return;}
+  if($("laz").style.display=="block"){cerrarLaz();return;}
   if(VER.abierto){cerrarVer();return;}
   if(enMarco){salirMarco();return;}
   if(PAG!="inicio")ir(PADRE[PAG]||"inicio");};
@@ -1423,6 +1456,7 @@ PAGINAS.ajustes=function(){
     fila("Luz del cuarto",(LUZ.sensor?"Con el sensor, "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"esperando la primera lectura"):"Con la cámara"+(LUZ.hay?". El sensor marca "+(LUZ.lux>=0?Math.round(LUZ.lux)+" lux":"nada todavía")+" y se usa cuando vea luz":""))+(CAM.oscuro?". Está oscuro":""))+
     fila("Cámara",(CAM.ok===false?"No disponible":CAM.activa?"Prendida":"Apagada")+". Solo mide luz y movimiento; no guarda imágenes")+
     (QUITADAS.length?fila("Fotos quitadas",(QUITADAS.length==1?"1 foto escondida":QUITADAS.length+" fotos escondidas")+" en esta tablet",boton("devolverfotos","Devolver todas")):"")+
+    (window.Panel&&Panel.hayLazaro&&Panel.hayLazaro()?fila("Lázaro",LAZ.con?"Conectado. Sus respuestas salen aquí":LAZ.con===null?"Buscándolo en el Wi-Fi de la casa":"No contesta. Revisa que su celular esté prendido y con la app abierta"):"")+
     fila("Noche","De 9 p. m. a 6 a. m., sin sonidos de mensajes")+
     fila("Sonido","Revisa que se oiga desde la cocina",boton("sonido","Probar"))+"</div>"};};
 
@@ -1689,7 +1723,7 @@ var AC={
   sinpin:function(){guardarLocal("sinCandado",1);pintar();},
   pagina:function(){if(CAN&&CAN.hay)return avisar("Primero sal del panel con el PIN, desde Bloqueo para niños","es");if(window.Panel&&Panel.paginaInstalar)Panel.paginaInstalar();},
   sonido:function(){if(window.Panel&&Panel.sonar)Panel.sonar();avisar("Debió sonar ahora. Si no lo oíste, sube el volumen");},
-  salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta
+  salirmarco:salirMarco,cerrarobra:cerrarObra,terminarfiesta:terminarFiesta,lazcerrar:cerrarLaz
 };
 function hacer(a){ultimoToque=+new Date();var i=a.indexOf(":"),n=i<0?a:a.substr(0,i);if(AC.hasOwnProperty(n))AC[n](i<0?"":a.substr(i+1));}
 function conAccion(e){while(e&&e!==document){if(e.nodeType==1&&e.getAttribute("data-a"))return e;e=e.parentNode;}return null;}
@@ -1721,7 +1755,7 @@ setInterval(cargarDisp,3*60*1000);
 setTimeout(cargarVentana,20*1000);setInterval(cargarVentana,5*60*1000);
 revisarVersion();setInterval(function(){revisarVersion();},60*60*1000);
 revisarBateria();
-setInterval(function(){tic();seg++;
+setInterval(function(){tic();pintarLaz();seg++;
   if(seg%60==0)revisarBateria();
   if(!(enMarco&&$("marco").className=="reloj")&&seg%(enMarco?SEG_MARCO:SEG_FOTO)==0&&!VER.abierto)siguienteFoto();
 },1000);

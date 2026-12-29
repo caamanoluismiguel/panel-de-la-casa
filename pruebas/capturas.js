@@ -20,6 +20,12 @@ const P = {
   'inicio-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }], 'grande-tempo': [, () => { hacer('pon:10'); ocultarAviso(); }, , { vista: 'grande' }],
   'inicio-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }], 'grande-sin-mensajes': [() => { EJ.datos.mensajes = []; EJ.datos.charla = []; }, , , { vista: 'grande' }],
   'grande-verso-corto': [() => { EJ.datos.verso = { tema: 'Les ha nacido un Salvador, que es Cristo', cita: 'Lucas 2:10-11' }; EJ.datos.fotos.forEach(f => { f.titulo = 'Fotos'; }); }, , , { vista: 'grande' }],
+  'lazaro-oye': [, () => lazaro('{"estado":"oye","hace":0}')], 'lazaro-piensa': [, () => lazaro('{"estado":"piensa","hace":0}')],
+  'lazaro-clima': [, () => lazaro('{"estado":"bien","dicho":"qué clima hará mañana en bogotá","resp":"Mañana: 19° y 9°, lluvia ligera. 70 % de probabilidad","hace":0}')],
+  'lazaro-clima-noche': [, () => lazaro('{"estado":"bien","dicho":"qué clima hará mañana en bogotá","resp":"Mañana: 19° y 9°, lluvia ligera. 70 % de probabilidad","hace":0}'), NOCHE],
+  'lazaro-largo': [, () => lazaro('{"estado":"bien","dicho":"qué tareas hay para hoy","resp":"Para hoy: @@, @@, comprar pan","hace":0}'), , { vista: 'grande' }],
+  'lazaro-mal': [, () => { hacer('go:casa'); lazaro('{"estado":"mal","dicho":"","resp":"No te entendí, ¿me repites?","hace":0}'); }],
+  'lazaro-suena': [, () => lazaro('{"estado":"espera","suena":["Pasta"],"hace":0}')], 'lazaro-marco': [, () => { entrarMarco(); lazaro('{"estado":"bien","dicho":"a cómo está el dólar","resp":"Dólar: $3.387","hace":0}'); }],
   'primera-vez': [() => { EJ.red = false; }], 'primera-vez-grande': [() => { EJ.red = false; }, , , { vista: 'grande' }],
   'sin-fotos': [() => { EJ.datos.fotos = []; EJ.datos.dibujos = { lista: [] }; }], 'sin-tareas': [() => { EJ.datos.tareas = []; EJ.datos.sugeridas = []; }, () => hacer('go:tareas')],
   'inicio-largas': [() => { for (let i = 0; i < 9; i++) EJ.datos.tareas.unshift({ id: 'x' + i, texto: i % 2 ? '@@' : 'Tarea ' + i, para: i % 3 ? 'Ambos' : 'Tomás' }); }],
@@ -103,11 +109,11 @@ const P = {
           if (q.r - q.l < 4 || q.b - q.t < 4) continue;
           const e = document.elementFromPoint((q.l + q.r) / 2, (q.t + q.b) / 2); if (!e) continue;
           if (p.contains(e) || e.contains(p)) t.push(q);
-          else if (!e.closest('.ov,#marco,#aviso')) r.push('tapado «' + q.n + '» por ' + (e.id || e.className || e.tagName));
+          else if (!e.closest('.ov,#marco,#aviso,#laz')) r.push('tapado «' + q.n + '» por ' + (e.id || e.className || e.tagName));
         }
       }
       for (let i = 0; i < t.length; i++) for (let j = 0; j < i; j++) { const a = t[i], b = t[j];
-        if (a.p !== b.p && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 3 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 3) r.push('encima «' + a.n + '» de «' + b.n + '»'); }
+        if (a.p !== b.p && !a.p.closest('#laz') === !b.p.closest('#laz') && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 3 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 3) r.push('encima «' + a.n + '» de «' + b.n + '»'); }
       return r;
     });
     mal.forEach(m => fallas.push(arch + ': ' + m));

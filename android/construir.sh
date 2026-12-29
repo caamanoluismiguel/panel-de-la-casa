@@ -9,6 +9,7 @@
 #                                                            sin él, el QR es de la red donde está la tablet)
 #   MIIO_IP=... / MIIO_TOKEN=...                             aspiradora Xiaomi (opcional; si no, de ~/projects/aspiradora/.env)
 #   CIELO_CLAVE=...                                          clave que muestra la app «Estación del cielo» (opcional)
+# El asistente Lázaro (opcional) no va ahí: se leen huella y clave de ~/.config/lazaro/enlace, que crea su propio proyecto.
 # Los nombres de los equipos del Wi-Fi salen de ../config.json (nombres_dispositivos, ocultar_dispositivos).
 # Uso: ./construir.sh            (APK final en ../data/panel.apk)
 #      ./construir.sh --prueba   (solo comprueba que compila, con datos de relleno)
@@ -17,7 +18,7 @@ cd "$(dirname "$0")"
 
 if [ "${1:-}" = "--prueba" ]; then
   URL_SCRIPT="https://script.google.com/macros/s/PRUEBA/exec"; CLAVE="prueba"; URL_AYUDANTE=""; SALIDA=build/prueba.apk
-  CIELO_CLAVE=""; WIFI_CLAVE=""; WIFI_INVITADOS=""; MIIO_IP=""; MIIO_TOKEN=""; ASPIRADORA_ENV=/nada
+  CIELO_CLAVE=""; LAZARO_ENLACE=/nada; WIFI_CLAVE=""; WIFI_INVITADOS=""; MIIO_IP=""; MIIO_TOKEN=""; ASPIRADORA_ENV=/nada
 else
   # shellcheck disable=SC1091
   source ../google/despliegue.env
@@ -25,6 +26,8 @@ else
 fi
 URL_MAC="${URL_AYUDANTE:-http://127.0.0.1:8080/}"
 CIELO_CLAVE="${CIELO_CLAVE:-}"
+LAZARO_ENLACE="${LAZARO_ENLACE:-$HOME/.config/lazaro/enlace}"
+LAZARO_HUELLA=$(cat "$LAZARO_ENLACE/huella" 2>/dev/null || true); LAZARO_CLAVE=$(cat "$LAZARO_ENLACE/clave" 2>/dev/null || true)
 WIFI_CLAVE="${WIFI_CLAVE:-}"
 WIFI_INVITADOS="${WIFI_INVITADOS:-}"
 ZONA="${ZONA:-America/Bogota}"   # zona horaria de la casa (la de la tablet puede estar mal)
@@ -69,6 +72,8 @@ final class BuildConfig {
     static final String CLAVE = "$(esc "$CLAVE")";
     static final String URL_MAC = "$(esc "$URL_MAC")";
     static final String CIELO_CLAVE = "$(esc "$CIELO_CLAVE")";
+    static final String LAZARO_HUELLA = "$(esc "$LAZARO_HUELLA")";
+    static final String LAZARO_CLAVE = "$(esc "$LAZARO_CLAVE")";
     static final String WIFI_CLAVE = "$(esc "$WIFI_CLAVE")";
     static final String WIFI_INVITADOS = "$(esc "$WIFI_INVITADOS")";
     static final String ZONA = "$(esc "$ZONA")";

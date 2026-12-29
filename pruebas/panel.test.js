@@ -201,3 +201,18 @@ test('un asunto genérico no sale como título de la foto', () => {
   for (const t of ['Fotos', 'foto ', 'Fwd: Fotos', '', 'Imágenes']) assert.equal(pie(t), '');
   assert.equal(pie('Fotos del parque'), 'Fotos del parque');
 });
+
+test('Lázaro: la respuesta sale, se va sola, se cierra con un toque y una vieja no aparece', () => {
+  const p = panel('2026-12-21T10:42'), di = (o, hace) => p.g.lazaro(JSON.stringify(Object.assign({ hace: hace || 0 }, o)), p.ahora);
+  di({ estado: 'oye' }); assert.ok(p.seVe('laz')); assert.match(p.$('laz').innerHTML, /Te oigo/);
+  di({ estado: 'bien', dicho: 'qué hora es', resp: 'Son las 10:42 <b>' });
+  assert.match(p.$('laz').innerHTML, /Son las 10:42 &lt;b&gt;/);
+  p.pasa(9); p.g.pintarLaz(); assert.ok(p.seVe('laz'));
+  p.pasa(3); p.g.pintarLaz(); assert.ok(!p.seVe('laz'), 'se va sola');
+  di({ estado: 'bien', resp: 'Vieja' }, 60000); assert.ok(!p.seVe('laz'), 'al reconectar no repite la anterior');
+  di({ estado: 'mal', resp: 'No te entendí' }); p.hacer('lazcerrar'); assert.ok(!p.seVe('laz'));
+  di({ estado: 'espera', suena: ['Pasta'] }, 90000); assert.match(p.$('laz').innerHTML, /Pasta/);
+  p.g.atras(); assert.ok(!p.seVe('laz'));
+  di({ estado: 'oye' }); p.g.lazaro(null, p.ahora); assert.ok(!p.seVe('laz'), 'si se corta, no queda «Te oigo»');
+  p.g.lazaro('roto', p.ahora); assert.ok(!p.seVe('laz'));
+});

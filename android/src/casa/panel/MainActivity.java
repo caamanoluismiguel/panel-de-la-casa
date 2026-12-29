@@ -51,9 +51,11 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private SSLSocketFactory tls;      // null si Conscrypt no cargó
     private String errorTls = "";
+    private Provider conscrypt;
     private Aspiradora aspiradora;
     private android.media.Ringtone alarma;
     private Luz luz;
+    private Lazaro lazaro;            // null si no hay asistente
     /** Todo lo que se le manda a la pantalla sale por aquí: mientras alguien escribe, espera (ver ColaPantalla). */
     private final ColaPantalla cola = new ColaPantalla(new ColaPantalla.Salida() {
         public void mandar(String js) { if (web != null) web.loadUrl("javascript:" + js); }
@@ -140,6 +142,31 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Puente(), "Panel");
         setContentView(web);
         web.loadUrl("file:///android_asset/panel.html");
+        oirALazaro();
+    }
+
+    /** El asistente de la casa, si la app se construyó con su huella y su clave. */
+    private void oirALazaro() {
+        if (BuildConfig.LAZARO_CLAVE.length() == 0 || conscrypt == null) return;
+        final SharedPreferences p = getSharedPreferences("lazaro", MODE_PRIVATE);
+        try {
+            lazaro = new Lazaro(new Lazaro.Casa() {
+                public String miIp() {
+                    int ip = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).getConnectionInfo().getIpAddress();
+                    return ip == 0 ? "" : (ip & 255) + "." + ((ip >> 8) & 255) + "." + ((ip >> 16) & 255) + "." + ((ip >> 24) & 255);
+                }
+                public String guardada() { return p.getString("ip", ""); }
+                public void guardar(String ip) { p.edit().putString("ip", ip).commit(); }
+                public void llego(final String json) {
+                    // con la hora en que llegó: si alguien estaba escribiendo, la pantalla sabe que ya es vieja
+                    final String js = "window.lazaro&&lazaro(" + (json == null ? "null" : JSONObject.quote(json)) + "," + System.currentTimeMillis() + ")";
+                    ui.post(new Runnable() { public void run() { cola.ultimo("lazaro", js, reloj()); } });
+                }
+            }, BuildConfig.LAZARO_HUELLA, BuildConfig.LAZARO_CLAVE, Lazaro.PUERTO, conscrypt);
+            Thread t = new Thread(lazaro, "lazaro");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable t) { lazaro = null; }   // sin asistente, el panel sigue igual
     }
 
     private void prepararTls() {
@@ -149,6 +176,7 @@ public class MainActivity extends Activity {
             SSLContext ctx = SSLContext.getInstance("TLS", p);
             ctx.init(null, null, null);
             tls = ctx.getSocketFactory();
+            conscrypt = p;
         } catch (Throwable t) {
             tls = null;
             errorTls = t.getClass().getSimpleName();
@@ -312,6 +340,10 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** ¿La app se construyó con un asistente de la casa? */
+        @JavascriptInterface
+        public boolean hayLazaro() { return lazaro != null; }
 
         /** ¿La tablet le da el sensor de luz a la app? Si no, la luz se mide con la cámara. */
         @JavascriptInterface
@@ -743,6 +775,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (lazaro != null) lazaro.parar();
         pararMusica();
         cola.olvidar();
         ui.removeCallbacks(vencerCola);

@@ -157,6 +157,10 @@ Si el script no ofrece ninguna versión, la tablet la busca en el ayudante, como
 | Un mensaje que no salió | abre **Panel** en el reloj: queda en **Sin enviar** con **Reintentar** |
 | Salir de cualquier cosa | el botón **atrás** de la tablet siempre cierra lo que esté abierto |
 
+## Lázaro, el asistente (opcional)
+
+Otro celular con la app Lázaro oye y contesta; el panel muestra «Te oigo», «Pensando» y la respuesta sobre cualquier página. El panel solo escucha: no le puede dar órdenes. Va cifrado por el Wi-Fi de la casa (puerto 8766) y se reconoce por la huella de su certificado. `construir.sh` lee `huella` y `clave` de `~/.config/lazaro/enlace`; si no están, la app se construye igual, sin asistente.
+
 ## Cielo de esta noche
 
 Lo calcula el script de Google con las coordenadas `LAT` y `LON` (por defecto Bogotá), sin depender del computador ni de servicios de astronomía. La tablet recibe unas frases ya escritas (unos 600 bytes) y las muestra:
