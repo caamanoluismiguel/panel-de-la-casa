@@ -153,8 +153,8 @@ test('script viejo: usa toque, no pregunta quién escribe, y sin respuesta no lo
 
 test('borrar un mensaje del correo: se puede deshacer, y sin red insiste hasta que se confirme', () => {
   const ms = [{ id: 'm1', de: 'Leo', asunto: 'Hola', texto: 'x', fecha: '9:00' }], p = abre({ mensajes: ms });
-  p.hacer('borrarmsj:m1'); p.hacer('des'); p.corre(20); assert.equal(de(p, 'mensaje_borrar').length, 0); assert.match(p.pagina('mensajes'), /Hola/);
-  p.hacer('borrarmsj:m1'); assert.doesNotMatch(p.pagina('mensajes'), /Hola/); p.corre(7);
+  p.hacer('quitarm:mm1'); p.hacer('des'); p.corre(20); assert.equal(de(p, 'mensaje_borrar').length, 0); assert.match(p.pagina('mensajes'), /Hola/);
+  p.hacer('quitarm:mm1'); assert.doesNotMatch(p.pagina('mensajes'), /Hola/); p.corre(7);
   p.contesta(uno(p, 'mensaje_borrar'), false, 'sin red'); p.corre(70);
   p.contesta(uno(p, 'mensaje_borrar'), true, { ...FAMILIA, tareas: [], mensajes: [] }); p.corre(400);
   assert.equal(de(p, 'mensaje_borrar').length, 0);
@@ -318,4 +318,46 @@ test('script de verdad: mensaje, espera, respuesta, repetición sin duplicar y e
   assert.equal(c.leer('CHARLA').length, 3); assert.equal(cola(p)[0].est, 'espera'); assert.equal(cola(p)[0].hasta, c.leer('CHARLA')[2].t + 30 * MIN);
   p.hacer('go:nueva'); p.$('nuevatxt').value = 'flauta'; p.hacer('ncuando:2'); p.toca('guardar'); atiende(); assert.equal(c.leer('TAREAS')[0].desde, 'despues');
   p.hacer('hoy:' + c.leer('TAREAS')[0].id); atiende(); assert.equal(c.leer('TAREAS')[0].desde, undefined); assert.equal(p.guardado.porGuardar, '[]');
+});
+
+test('quitar uno de la familia: se deshace, no le pide nada al servicio y el niño sigue esperando', () => {
+  const p = abre({ charla: [msj('mensaje01', 'Sara', ['Leo'], '¿Puedo salir?', 10)] });
+  p.hacer('go:mensajes'); p.hacer('quitarm:cmensaje01');
+  assert.match(p.aviso(), /Igual le llega al reloj/); assert.doesNotMatch(p.pagina('mensajes'), /Puedo salir/);
+  p.hacer('des'); assert.match(p.pagina('mensajes'), /Puedo salir/);
+  p.hacer('quitarm:cmensaje01'); p.corre(20); assert.doesNotMatch(p.pagina('mensajes'), /Puedo salir/);
+  assert.ok(!p.pedidos.some(x => /borrar/.test(x.a)));
+  escoge(p, 'Leo', 'Sara'); assert.ok(!p.seVe('esctxt'), 'quitarlo no le quita la espera');
+  const q = panel(HOY, { datos: { ...FAMILIA, charla: [msj('mensaje01', 'Sara', ['Leo'], '¿Puedo salir?', 10)] }, guardado: p.guardado });
+  assert.doesNotMatch(q.pagina('mensajes'), /Puedo salir/);
+});
+
+const VARIOS = () => ({ mensajes: [{ id: 'm1', de: 'Leo', asunto: '', texto: 'Correo leído', fecha: '09:00' }, { id: 'm2', de: 'Leo', asunto: '', texto: 'Correo sin leer', fecha: '09:00' }, { id: 'm3', de: 'Leo', asunto: '', texto: 'Otro leído', fecha: '09:00' }],
+  charla: [msj('mensaje01', 'Ana', ['Leo'], 'Recibido ya', 60, { rec: { Leo: AHORA - 50 * MIN } }), msj('mensaje02', 'Ana', ['Leo'], 'Falta el reloj', 50),
+    msj('mensaje03', 'Ana', ['Sara'], 'Sara no lo ha abierto', 40), msj('mensaje04', 'Sara', ['Leo'], 'Pregunta vieja', 30, { rec: { Leo: AHORA }, resp: 'mensaje05' }), msj('mensaje05', 'Leo', ['Sara'], 'Respuesta sin abrir', 20, { re: 'mensaje04' })] });
+
+test('limpiar leídos: queda lo que nadie ha leído y lo que falta entregar; deshacer lo devuelve todo', () => {
+  const p = abre(VARIOS()); p.hacer('lee:mm1'); p.hacer('lee:mm3'); p.hacer('go:mensajes');
+  assert.match(p.pagina('mensajes'), /Limpiar leídos \(4\)/); p.hacer('limpiarmsj');
+  const t = texto(p.pagina('mensajes'));
+  assert.doesNotMatch(t, /Correo leído|Otro leído|Recibido ya|Pregunta vieja|Limpiar/);
+  for (const x of ['Correo sin leer', 'Falta el reloj', 'Sara no lo ha abierto', 'Respuesta sin abrir']) assert.ok(t.includes(x), x);
+  p.hacer('des'); assert.match(p.pagina('mensajes'), /Limpiar leídos \(4\)/); p.corre(20); assert.equal(de(p, 'mensaje_borrar').length, 0);
+});
+
+test('dos borrados del correo que se cruzan: ninguno vuelve', () => {
+  const v = VARIOS(), p = abre(v); p.hacer('lee:mm1'); p.hacer('lee:mm3'); p.hacer('limpiarmsj'); p.corre(10);
+  const l = de(p, 'mensaje_borrar'); assert.deepEqual(l.map(x => x.b.id), ['m1', 'm3']);
+  p.contesta(l[0], true, { ...FAMILIA, ...v, mensajes: v.mensajes.slice(1) }); p.contesta(l[1], true, { ...FAMILIA, ...v, mensajes: v.mensajes.slice(1, 2) });
+  assert.doesNotMatch(p.pagina('mensajes'), /Correo leído|Otro leído/); assert.match(p.pagina('mensajes'), /Correo sin leer/);
+});
+
+test('lo leído se va solo al otro día, y lo demás se queda', () => {
+  const p = abre(VARIOS()); p.hacer('lee:mm1'); p.hacer('go:mensajes'); p.corre(120);
+  assert.match(p.pagina('mensajes'), /Correo leído/, 'el mismo día sigue');
+  p.ahora += 13 * 60 * MIN; p.corre(70); assert.match(p.pagina('mensajes'), /Correo leído/, 'a las 11 de la noche sigue');
+  p.ahora += 9 * 60 * MIN; p.corre(70);
+  const t = texto(p.pagina('mensajes')); assert.doesNotMatch(t, /Correo leído|Recibido ya|Pregunta vieja/);
+  for (const x of ['Correo sin leer', 'Falta el reloj', 'Sara no lo ha abierto', 'Respuesta sin abrir']) assert.ok(t.includes(x), x);
+  assert.ok(de(p, 'mensaje_borrar').every(x => x.b.id === 'm1') && de(p, 'mensaje_borrar').length);
 });

@@ -210,6 +210,7 @@ El script guarda los mensajes cortos (hasta 80 letras) entre los papás (`PERSON
 - Si nadie ha respondido, un niño espera 30 minutos para escribirle otra vez al mismo papá, y un papá 10 (o "enviar de todos modos"). La regla la aplica el script, no solo la pantalla.
 - Un reloj solo escribe como su dueño y solo recibe lo que esa persona mandó o recibió. La tablet los ve todos.
 - Quedan los últimos 40 o los que quepan en la propiedad, hasta 7 días. Un mensaje que falta entregar a un reloj no se bota para meter otro en sus primeras 48 horas; si no hay campo, el nuevo se rechaza. Después de 48 horas ya no llega al reloj, pero sigue en el panel.
+- En el panel cada mensaje tiene una × y hay un botón «Limpiar leídos», los dos con Deshacer. Lo leído, respondido o recibido por los relojes se va solo al día siguiente; lo que nadie ha leído o falta entregar se queda. Los que llegaron por correo se borran del script (el correo original sigue en Gmail). Los de la familia solo se quitan de la tablet: el script los guarda sus 7 días para entregarlos y para la espera de los niños.
 - El reloj nuevo confirma cada mensaje y cada aviso (cielo, batería, fiesta) después de mostrarlo. El anterior no sabe confirmar: lo que pide se da por entregado, como siempre.
 - Si un reloj pasa días apagado, le esperan los últimos 15 avisos y, aparte, los últimos 5 de la batería, que ningún otro aviso saca.
 
