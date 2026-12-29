@@ -346,17 +346,17 @@ svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .v #fiestaTit{font-size:64px;line-height:70px}.v #fiestaNum{font-size:240px}
 
 /* temporizador sonando */
-/* respuesta del asistente: tapa la parte de abajo un rato, también sobre el protector */
+/* respuesta del asistente: tapa la parte de abajo un rato, también sobre el protector. El amarillo miel es solo suyo: ningún momento
+   del día lo usa (azul, naranja, morado, coral), así se sabe de lejos quién habla. De noche baja un poco para no encandilar */
 #laz{display:none;position:absolute;left:14px;right:14px;bottom:14px;min-height:150px;border-radius:26px;padding:18px 24px 22px;z-index:30;
-  background:#fff;-webkit-box-shadow:0 0 0 3px #16161A;box-shadow:0 0 0 3px #16161A}
+  background:#FFC83D;color:#16161A;-webkit-box-shadow:0 0 0 3px #16161A;box-shadow:0 0 0 3px #16161A}
+#laz .q,#laz .d{color:#3D2E00}
 #laz .q{margin:0;padding:0;font-size:17px;line-height:22px;font-weight:700}
 #laz .d{font-size:19px;line-height:25px;margin-top:4px}
 #laz .r{font-size:32px;line-height:38px;font-weight:600;margin-top:8px;max-height:228px;overflow:hidden}
 #laz .r.lar{font-size:24px;line-height:30px;max-height:240px}
-#laz.oye{background:#7A35C2;color:#fff}#laz.oye .r{font-size:44px;line-height:52px}
-#laz.mal .q{color:#A31919}
-.noche #laz{background:#1C1C1E;-webkit-box-shadow:0 0 0 3px #48484D;box-shadow:0 0 0 3px #48484D}
-.noche #laz.oye{background:#B3261E}.noche #laz.mal .q{color:#FF8A80}
+#laz.oye .r{font-size:44px;line-height:52px}
+.noche #laz{background:#F0B429;-webkit-box-shadow:0 0 0 6px #000;box-shadow:0 0 0 6px #000}
 #sonando{z-index:41;color:#fff;text-align:center}
 #sonando .t1{margin-top:15%;padding:0 20px;font-size:96px;line-height:104px;font-weight:700;letter-spacing:-2px}
 .v #sonando .t1{margin-top:45%}
@@ -575,7 +575,7 @@ window.camara=function(tipo,v){
 
 /* ---------- Lázaro, el asistente que oye en otro celular. Aquí solo se muestra lo que él avisa (Lazaro.java):
    {estado: espera|oye|piensa|bien|mal, dicho, resp, hace: ms desde que cambió, suena: [temporizadores que suenan allá]} */
-var LAZ={con:null,o:null,t:0,cerrada:0};
+var LAZ={con:null,o:null,t:0,cerrada:0,cual:""};
 window.lazaro=function(txt,cuando){var o=null;
   if(txt)try{o=JSON.parse(txt);}catch(e){return;}
   LAZ.con=!!o;LAZ.o=o;LAZ.t=o?(cuando||+new Date())-Math.max(0,+o.hace||0):0;
@@ -583,15 +583,18 @@ window.lazaro=function(txt,cuando){var o=null;
   pintarLaz();if(PAG=="ajustes")pintar();};
 function lazDura(o){var n=String(o.resp||"").length+String(o.dicho||"").length;
   return o.estado=="oye"||o.estado=="piensa"?30000:o.estado=="espera"?0:Math.min(30000,Math.max(10000,4000+n*90));}
+/** ¿Es la que ya cerraron? Al reconectarse él la manda otra vez, con la hora corrida unos milisegundos. */
+function lazCerrada(){return LAZ.cual==lazCual()&&Math.abs(LAZ.t-LAZ.cerrada)<3000;}
+function lazCual(){var o=LAZ.o;return o?[o.estado,o.dicho,o.resp,o.suena].join("|"):"";}
 function pintarLaz(){var o=LAZ.o,h="",c="",s=o&&o.suena||[],r;
-  if(o&&LAZ.t!=LAZ.cerrada){
+  if(o&&!lazCerrada()){
     if(s.length){c="oye";h='<div class="q">Suena en Lázaro</div><div class="r">Se acabó el tiempo: '+esc(y(s))+"</div>";}
     else if(+new Date()-LAZ.t<lazDura(o)){c=o.estado;r=String(o.resp||"");
-      h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q a">Lázaro</div><div class="r">Pensando…</div>':
-        '<div class="q'+(c=="mal"?"":" a")+'">'+(c=="mal"?"Lázaro no pudo":o.ia?"Lázaro, con su IA. Puede equivocarse":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
+      h=c=="oye"?'<div class="q">Lázaro</div><div class="r">Te oigo</div>':c=="piensa"?'<div class="q">Lázaro</div><div class="r">Pensando…</div>':
+        '<div class="q">'+(c=="mal"?"Lázaro no pudo":o.ia?"Lázaro, con su IA. Puede equivocarse":"Lázaro")+"</div>"+(o.dicho?'<div class="d m">'+esc(o.dicho)+"</div>":"")+'<div class="r'+(r.length>110?" lar":"")+'">'+esc(r)+"</div>";}}
   if(h){if($("laz").className!=c)$("laz").className=c;poner("laz",h);}
   mostrar("laz",!!h);}
-function cerrarLaz(){LAZ.cerrada=LAZ.t;pintarLaz();}
+function cerrarLaz(){LAZ.cerrada=LAZ.t;LAZ.cual=lazCual();pintarLaz();}
 
 /* ---------- navegación. Botón atrás de la tablet: cierra lo que esté abierto */
 var PADRE={nueva:"tareas",escribir:"mensajes",mensaje:"mensajes",versiculo:"inicio",tiempo:"casa",aspiradora:"casa",wifi:"casa",invitados:"casa",cielo:"casa",fechas:"casa",ajustes:"casa",candado:"ajustes"};

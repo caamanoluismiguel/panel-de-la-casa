@@ -211,6 +211,8 @@ test('Lázaro: la respuesta sale, se va sola, se cierra con un toque y una vieja
   p.pasa(3); p.g.pintarLaz(); assert.ok(!p.seVe('laz'), 'se va sola');
   di({ estado: 'bien', resp: 'Vieja' }, 60000); assert.ok(!p.seVe('laz'), 'al reconectar no repite la anterior');
   di({ estado: 'mal', resp: 'No te entendí' }); p.hacer('lazcerrar'); assert.ok(!p.seVe('laz'));
+  di({ estado: 'mal', resp: 'No te entendí' }, 40); assert.ok(!p.seVe('laz'), 'cerrada, no vuelve al reconectarse');
+  di({ estado: 'bien', resp: 'Otra' }, 40); assert.ok(p.seVe('laz'), 'una nueva sí sale');
   di({ estado: 'espera', suena: ['Pasta'] }, 90000); assert.match(p.$('laz').innerHTML, /Pasta/);
   p.g.atras(); assert.ok(!p.seVe('laz'));
   di({ estado: 'oye' }); p.g.lazaro(null, p.ahora); assert.ok(!p.seVe('laz'), 'si se corta, no queda «Te oigo»');
