@@ -40,7 +40,7 @@ final class Lazaro implements Runnable {
     }
 
     static final int PUERTO = 8766;
-    private static final int TOPE = 8 * 1024, SILENCIO = 25 * 1000;
+    private static final int TOPE = 8 * 1024, SILENCIO = 15 * 1000;   // él manda una línea vacía cada 10 s
     private static final long BUSCAR_MIN = 60 * 1000, BUSCAR_MAX = 10 * 60 * 1000;
 
     private final Casa casa;
@@ -79,7 +79,7 @@ final class Lazaro implements Runnable {
                 cada = otra == null ? Math.min(cada * 2, BUSCAR_MAX) : BUSCAR_MIN;
                 if (otra != null) { casa.guardar(otra); continue; }
             }
-            try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+            try { Thread.sleep(fallas == 0 && ip.length() > 0 ? 1000 : 5000); } catch (InterruptedException e) { return; }
         }
     }
 

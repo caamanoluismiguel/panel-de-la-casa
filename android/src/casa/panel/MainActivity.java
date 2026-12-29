@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private Aspiradora aspiradora;
     private android.media.Ringtone alarma;
     private Luz luz;
+    private android.net.wifi.WifiManager.WifiLock wifiDespierto;   // sin él, la tablet duerme la antena por ratos y Lázaro se corta
     private Lazaro lazaro;            // null si no hay asistente
     /** Todo lo que se le manda a la pantalla sale por aquí: mientras alguien escribe, espera (ver ColaPantalla). */
     private final ColaPantalla cola = new ColaPantalla(new ColaPantalla.Salida() {
@@ -723,6 +724,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         alFrente = true;
+        wifiDespierto(true);
         Guardia.volvio();
         ocultarBarras();
         if (luz != null) luz.abrir();
@@ -748,12 +750,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         alFrente = false;
+        wifiDespierto(false);
         terminarDeEscribir();
         ui.removeCallbacks(vigilante);
         if (camara != null) camara.cerrar();   // la cámara se suelta siempre que la app no está al frente
         if (luz != null) luz.cerrar();
         pararMusica();
         super.onPause();
+    }
+
+    /** Wi-Fi sin ahorro de energía mientras el panel está a la vista (la tablet vive enchufada). */
+    private void wifiDespierto(boolean si) {
+        try {
+            if (wifiDespierto == null) {
+                wifiDespierto = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
+                        .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "panel");
+                wifiDespierto.setReferenceCounted(false);
+            }
+            if (si) wifiDespierto.acquire(); else wifiDespierto.release();
+        } catch (Throwable t) { }   // el panel sigue igual, solo con el Wi-Fi de antes
     }
 
     /** Para el sonido de la fiesta y deja el volumen como estaba. */
